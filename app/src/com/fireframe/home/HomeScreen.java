@@ -255,8 +255,6 @@ public class HomeScreen extends FrameLayout {
         glass = new GlassView(this, 44, look.glassTint()).liquid();
         HorizontalScrollView scroller = new HorizontalScrollView(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
-        scroller.setHorizontalFadingEdgeEnabled(true); // cards fade out at the ends instead of being cut off
-        scroller.setFadingEdgeLength(px(70));
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroller.setPadding(px(15), px(15), px(15), px(15));
         scroller.setClipToPadding(false);
