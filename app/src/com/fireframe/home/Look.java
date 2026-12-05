@@ -77,7 +77,10 @@ final class Look {
             s.moonBtn.setVisibility(vis);
             s.fixTopFocus();
         }
-        ((HudIcon) ((FrameLayout) s.moonBtn).getChildAt(0)).setFilled(nightActive());
+        FrameLayout moon = (FrameLayout) s.moonBtn; // its glass disc comes first, then the icon
+        for (int i = 0; i < moon.getChildCount(); i++) {
+            if (moon.getChildAt(i) instanceof HudIcon) ((HudIcon) moon.getChildAt(i)).setFilled(nightActive());
+        }
         float target = nightAlpha();
         // "Also in other apps": one window above everything dims all of it, so this screen's own veil steps aside.
         // Only the overlay copy drives that window, since the activity copy sits under it.
