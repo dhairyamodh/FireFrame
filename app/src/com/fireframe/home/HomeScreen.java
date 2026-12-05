@@ -668,7 +668,8 @@ public class HomeScreen extends FrameLayout {
         name.setMaxWidth(px(cw + 24));
         name.setText(label);
         name.setShadowLayer(px(8), 0, px(1), 0x99000000);
-        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        // A fixed height: on the dock the name sits below the tile's own box, where wrap_content would measure to nothing.
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, px(40), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         nlp.topMargin = px(16 + ch + 20);
         t.addView(name, nlp);
         if (labelMode == 2) name.setVisibility(View.GONE);
