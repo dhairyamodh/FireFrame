@@ -39,7 +39,7 @@ final class GlassView extends FrameLayout {
         if (!liquid || h == sheenH) return;
         sheenH = h;
         sheen.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.55f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        rim.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[] {0xB3FFFFFF, 0x33FFFFFF, 0x14FFFFFF, 0x40FFFFFF},
+        rim.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[] {0x73FFFFFF, 0x26FFFFFF, 0x0FFFFFFF, 0x2EFFFFFF},
                 new float[] {0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
     }
 

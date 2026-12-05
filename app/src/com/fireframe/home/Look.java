@@ -22,18 +22,8 @@ final class Look {
     boolean labelsNever() { return "never".equals(s.prefs.getString("labels", "focus")); }
 
     // The clock's size, and the date and weather line under it, which moves with it.
+    // The time is a fixed size in the status capsule now; the clock size setting no longer moves anything.
     void applyClockSize() {
-        String pref = s.prefs.getString("clock_size", "normal");
-        int size = "small".equals(pref) ? 120 : "large".equals(pref) ? 190 : 150;
-        if (clockSize == size) return;
-        clockSize = size;
-        s.clock.setTextSize(TypedValue.COMPLEX_UNIT_PX, s.px(size));
-        FrameLayout.LayoutParams c = new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
-        c.topMargin = s.px(150);
-        s.clock.setLayoutParams(c);
-        FrameLayout.LayoutParams d = new FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
-        d.topMargin = s.px(150 + Math.round(size * 1.08f) + 6);
-        s.dateLine.setLayoutParams(d);
     }
 
     boolean inNightWindow() {
@@ -78,7 +68,7 @@ final class Look {
     // Shows or hides the moon button and fades the night veil in or out.
     void applyNight() {
         boolean enabled = !"off".equals(s.prefs.getString("night", "off"));
-        int vis = View.GONE; // the switch for night mode is in Control Center now
+        int vis = View.VISIBLE; // the moon is always in the status capsule
         if (s.moonBtn.getVisibility() != vis) {
             s.moonBtn.setVisibility(vis);
             s.fixTopFocus();
@@ -123,6 +113,6 @@ final class Look {
             sb.append(weather);
         }
         s.dateLine.setText(sb);
-        s.dateLine.setVisibility(sb.length() == 0 ? View.GONE : View.VISIBLE);
+        s.dateLine.setVisibility(View.GONE); // not part of the Apple TV layout
     }
 }

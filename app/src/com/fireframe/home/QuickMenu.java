@@ -29,49 +29,57 @@ final class QuickMenu {
     static final int HUD_CONTROLS = 10, HUD_WIFI = 11, HUD_REMOTE = 12, HUD_IMAGE = 13;
     ViewGroup hudLayer;
 
-    // A Control Center tile: a rounded glass square, the icon at the top left and the name at the bottom left.
-    // Focused, it turns white with dark ink, as on Apple TV.
+    // A Control Center tile, as in tvOS: a small dark rounded rectangle, the icon on the left and the name
+    // beside it on up to two lines. Focused, it turns white with dark ink.
     View hudTile(int kind, String label, final Runnable action) {
-        FrameLayout t = s.focusTile(32, 1.06f, true);
+        FrameLayout t = s.focusTile(19, 1.05f, true);
         View glass = new View(s.ctx);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x26FFFFFF);
-        g.setCornerRadius(s.px(32));
+        g.setColor(0x52000000);
+        g.setCornerRadius(s.px(19));
         glass.setBackground(g);
         t.addView(glass, new FrameLayout.LayoutParams(-1, -1));
         HudIcon icon = new HudIcon(s, kind);
-        if (kind == HUD_SLEEP) icon.setFilled(s.look.nightActive());
-        t.addView(icon, s.at(26, 24, 52, 52));
+        if (kind == HUD_SLEEP) {
+            icon.setFilled(s.look.nightActive());
+            nightIcons.add(icon);
+        }
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(s.px(36), s.px(36), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        ilp.leftMargin = s.px(18);
+        t.addView(icon, ilp);
         TextView name = new TextView(s.ctx);
-        s.style(name, 24, s.semibold);
+        s.style(name, 23, s.medium);
         name.setMaxLines(2);
         name.setText(label);
-        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.LEFT | Gravity.BOTTOM);
-        nlp.leftMargin = s.px(26);
-        nlp.bottomMargin = s.px(22);
-        nlp.rightMargin = s.px(14);
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        nlp.leftMargin = s.px(70);
+        nlp.rightMargin = s.px(10);
         t.addView(name, nlp);
         t.setOnClickListener(v -> action.run());
         return t;
     }
 
-    // Control Center, opened from the home screen: the top right button, or Menu on the remote.
+    static final int HEADER = -1; // an entry that is a section heading, not a tile
+
+    // Control Center, opened from the status capsule.
     void openControlCenter(final View from) {
         if (hudLayer != null) return;
         final List<int[]> kinds = new ArrayList<>();
         final List<String> names = new ArrayList<>();
         final List<Runnable> actions = new ArrayList<>();
-        add(kinds, names, actions, HUD_APPS, "Apps", () -> { s.closeLayer(false); s.openDrawer(from); });
-        add(kinds, names, actions, HUD_IMAGE, "Wallpaper", () -> s.wall.nextWallpaper());
+        add(kinds, names, actions, HEADER, "Quick Actions", null);
+        add(kinds, names, actions, HUD_APPS, "All Apps", () -> { s.closeLayer(false); s.openDrawer(from); });
+        add(kinds, names, actions, HUD_IMAGE, "Next Wallpaper", () -> s.wall.nextWallpaper());
         add(kinds, names, actions, HUD_SLEEP, "Night Mode", () -> {
             if ("off".equals(s.prefs.getString("night", "off"))) s.prefs.edit().putString("night", "manual").apply();
             s.look.toggleNight();
             refreshNight();
         });
-        add(kinds, names, actions, HUD_WIFI, "Network", () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); });
-        add(kinds, names, actions, HUD_REMOTE, "Remotes", () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
         add(kinds, names, actions, HUD_SETTINGS, "Settings", () -> { s.closeLayer(false); s.settings.openSettings(from); });
-        panel(from, kinds, names, actions);
+        add(kinds, names, actions, HEADER, "Connections", null);
+        add(kinds, names, actions, HUD_WIFI, "Network", () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); });
+        add(kinds, names, actions, HUD_REMOTE, "Remotes and Devices", () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
+        panel(from, "Control Center", kinds, names, actions);
     }
 
     static void add(List<int[]> kinds, List<String> names, List<Runnable> actions, int kind, String name, Runnable a) {
@@ -92,6 +100,7 @@ final class QuickMenu {
         final List<int[]> kinds = new ArrayList<>();
         final List<String> names = new ArrayList<>();
         final List<Runnable> actions = new ArrayList<>();
+        add(kinds, names, actions, HEADER, "Fire TV", null);
         int[] k = {HUD_PROFILE, HUD_APPS, HUD_SLEEP, HUD_MIRROR, HUD_SETTINGS};
         String[] labels = {"Profiles", "Apps", "Sleep", "Mirror display", "Settings"};
         boolean sleep = android.os.Build.VERSION.SDK_INT >= 28; // the sleep action comes with Android 9
@@ -104,60 +113,78 @@ final class QuickMenu {
                 if (s.ctx instanceof HomeService) HomeService.hudClosed(which);
             });
         }
-        panel(null, kinds, names, actions);
+        panel(null, L.t("Quick Menu"), kinds, names, actions);
     }
 
-    // Like Apple TV's Control Center: a glass panel in the top right corner, the time large at its top, the
-    // controls two by two under it. It grows out of the corner; the rest of the screen dims behind it.
-    void panel(View returnFocus, List<int[]> kinds, List<String> names, List<Runnable> actions) {
+    // Apple TV's Control Center: a grey glass panel hanging under the status capsule in the top right corner,
+    // a bold title over a hairline, small grey capital headings, and the tiles two by two. It grows out of the
+    // corner; the screen dims a little behind it.
+    void panel(View returnFocus, String titleText, List<int[]> kinds, List<String> names, List<Runnable> actions) {
         nightIcons.clear();
         FrameLayout layer = new FrameLayout(s.ctx);
         View dim = new View(s.ctx);
-        dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x26000000, 0x99000000}));
+        dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x14000000, 0x73000000}));
         layer.addView(dim, new FrameLayout.LayoutParams(-1, -1));
-        int rows = (kinds.size() + 1) / 2;
-        int pw = 600, ph = 250 + rows * 186 + 30, px0 = 1920 - pw - 56;
+        final int pw = 493;
         FrameLayout panel = new FrameLayout(s.ctx);
         panel.setClipChildren(false);
-        GlassView glass = new GlassView(s, 52, 0x40202024).liquid();
-        panel.addView(glass, new FrameLayout.LayoutParams(-1, -1));
-        TextView time = new TextView(s.ctx);
-        s.style(time, 76, s.light);
-        time.setText(s.clock.getText());
-        panel.addView(time, s.at(42, 36, -2, -2));
-        TextView date = new TextView(s.ctx);
-        s.style(date, 28, s.displayMedium);
-        date.setAlpha(0.75f);
-        String pattern = android.text.format.DateFormat.getBestDateTimePattern(L.locale(), "EEEEdMMMM");
-        date.setText(new java.text.SimpleDateFormat(pattern, L.locale()).format(new java.util.Date()));
-        panel.addView(date, s.at(46, 140, -2, -2));
-        GridLayout grid = new GridLayout(s.ctx);
-        grid.setColumnCount(2);
-        grid.setClipChildren(false);
+        panel.addView(new GlassView(s, 40, 0x9E4A4A50).liquid(), new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout col = new LinearLayout(s.ctx);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(s.px(28), s.px(24), s.px(28), s.px(28));
+        col.setClipChildren(false);
+        TextView title = new TextView(s.ctx);
+        s.style(title, 37, s.display);
+        title.setText(L.t(titleText));
+        col.addView(title, new LinearLayout.LayoutParams(-2, -2));
+        View rule = new View(s.ctx);
+        rule.setBackgroundColor(0x40FFFFFF);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, Math.max(1, s.px(1.5f)));
+        rlp.topMargin = s.px(16);
+        rlp.bottomMargin = s.px(6);
+        col.addView(rule, rlp);
+        GridLayout grid = null;
         View first = null;
         for (int i = 0; i < kinds.size(); i++) {
-            View t = hudTile(kinds.get(i)[0], L.t(names.get(i)), actions.get(i));
-            if (kinds.get(i)[0] == HUD_SLEEP) {
-                FrameLayout f = (FrameLayout) t;
-                for (int c = 0; c < f.getChildCount(); c++) if (f.getChildAt(c) instanceof HudIcon) nightIcons.add((HudIcon) f.getChildAt(c));
+            int kind = kinds.get(i)[0];
+            if (kind == HEADER) {
+                TextView h = new TextView(s.ctx);
+                s.style(h, 22, s.semibold);
+                h.setAlpha(0.6f);
+                h.setText(L.t(names.get(i)).toUpperCase(L.locale()));
+                h.setLetterSpacing(0.04f);
+                LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-2, -2);
+                hlp.topMargin = s.px(18);
+                hlp.bottomMargin = s.px(10);
+                col.addView(h, hlp);
+                grid = new GridLayout(s.ctx);
+                grid.setColumnCount(2);
+                grid.setClipChildren(false);
+                col.addView(grid, new LinearLayout.LayoutParams(-2, -2));
+                continue;
             }
+            View t = hudTile(kind, L.t(names.get(i)), actions.get(i));
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = s.px(254);
-            lp.height = s.px(170);
-            lp.setMargins(s.px(8), s.px(8), s.px(8), s.px(8));
+            lp.width = s.px(207);
+            lp.height = s.px(90);
+            lp.setMargins(0, 0, s.px(i % 2 == 0 ? 0 : 0), s.px(12));
+            if (grid.getChildCount() % 2 == 1) lp.leftMargin = s.px(15);
             grid.addView(t, lp);
             if (first == null) first = t;
         }
-        panel.addView(grid, s.at(30, 232, pw - 60, -2));
-        layer.addView(panel, s.at(px0, 56, pw, ph));
+        panel.addView(col, new FrameLayout.LayoutParams(-1, -2));
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(s.px(pw), -2, Gravity.TOP | Gravity.RIGHT);
+        plp.topMargin = s.px(128);
+        plp.rightMargin = s.px(43);
+        layer.addView(panel, plp);
         hudLayer = layer;
         s.openLayer(layer, returnFocus, first);
-        // Out of the corner: from a little smaller and higher, pinned at the top right.
+        // Out from under the capsule: a little smaller and higher at first, pinned at the top right.
         panel.setPivotX(s.px(pw));
         panel.setPivotY(0);
-        panel.setScaleX(0.9f);
-        panel.setScaleY(0.9f);
-        panel.setTranslationY(-s.px(16));
-        panel.animate().scaleX(1).scaleY(1).translationY(0).setDuration(340).setInterpolator(s.liftCurve).start();
+        panel.setScaleX(0.92f);
+        panel.setScaleY(0.92f);
+        panel.setTranslationY(-s.px(14));
+        panel.animate().scaleX(1).scaleY(1).translationY(0).setDuration(320).setInterpolator(s.liftCurve).start();
     }
 }

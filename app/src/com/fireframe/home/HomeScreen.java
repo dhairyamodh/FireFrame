@@ -134,7 +134,7 @@ public class HomeScreen extends FrameLayout {
         @Override public void run() {
             String clockPref = prefs.getString("clock", "auto");
             boolean h24 = "24".equals(clockPref) || ("auto".equals(clockPref) && android.text.format.DateFormat.is24HourFormat(ctx));
-            clock.setText(android.text.format.DateFormat.format(h24 ? "H:mm" : "h:mm", new java.util.Date()));
+            clock.setText(android.text.format.DateFormat.format(h24 ? "H:mm" : "h:mm a", new java.util.Date()));
             wall.maybeSlide();
             look.applyNight();
             wall.fetchDaily();
@@ -206,38 +206,37 @@ public class HomeScreen extends FrameLayout {
         nightScrim.setAlpha(0f);
         root.addView(nightScrim, new FrameLayout.LayoutParams(-1, -1));
 
-        clock = new TextView(ctx);
-        style(clock, 150, light);
-        clock.setGravity(Gravity.CENTER);
-        clock.setShadowLayer(px(24), 0, px(2), 0x59000000);
-        base.addView(clock, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
-
-        // Under the clock: the date and the weather, if they're turned on in the settings.
+        // The date and weather line of the old layout: kept for the settings that feed it, not shown.
         dateLine = new TextView(ctx);
-        style(dateLine, 32, displayMedium);
-        dateLine.setGravity(Gravity.CENTER);
-        dateLine.setAlpha(0.85f);
-        dateLine.setShadowLayer(px(10), 0, px(1), 0x80000000);
+        style(dateLine, 28, medium);
         dateLine.setVisibility(View.GONE);
-        base.addView(dateLine, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        base.addView(dateLine, new FrameLayout.LayoutParams(-2, -2));
 
-        // Top right: night mode (when turned on in the settings), wallpaper, all apps, settings.
-        moonBtn = addIconView(new HudIcon(this, QuickMenu.HUD_SLEEP), 1920 - 140 - 76 * 4 - 24 * 3, new View.OnClickListener() {
-            @Override public void onClick(View v) { look.toggleNight(); }
+        // Top right, as on Apple TV: a dark glass capsule with the time and round buttons. Focused, a button
+        // turns into a white circle. Control Center opens from it.
+        GlassView pill = new GlassView(this, 34, 0x73202024).liquid();
+        LinearLayout pillRow = new LinearLayout(ctx);
+        pillRow.setGravity(Gravity.CENTER_VERTICAL);
+        pillRow.setPadding(px(26), 0, px(6), 0);
+        pillRow.setClipChildren(false);
+        clock = new TextView(ctx);
+        style(clock, 27, medium);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        tlp.rightMargin = px(14);
+        pillRow.addView(clock, tlp);
+        imageBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_WIFI), 30, v -> settings.openSystem("sys_network", v));
+        moonBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_SLEEP), 30, v -> {
+            if ("off".equals(prefs.getString("night", "off"))) prefs.edit().putString("night", "manual").apply();
+            look.toggleNight();
         });
-        imageBtn = addIcon("image", 1920 - 140 - 76 * 3 - 24 * 2, new View.OnClickListener() {
-            @Override public void onClick(View v) { wall.nextWallpaper(); }
-        });
-        gridBtn = addIcon("grid_view", 1920 - 140 - 76 * 2 - 24, new View.OnClickListener() {
-            @Override public void onClick(View v) { openDrawer(v); }
-        });
-        // Apple TV has one way in to everything else: Control Center, in the top right corner.
-        settingsBtn = addIconView(new HudIcon(this, QuickMenu.HUD_CONTROLS), 1920 - 140 - 76, new View.OnClickListener() {
-            @Override public void onClick(View v) { hud.openControlCenter(v); }
-        });
-        moonBtn.setVisibility(View.GONE); // night mode, wallpaper and all apps live in Control Center now
-        imageBtn.setVisibility(View.GONE);
-        gridBtn.setVisibility(View.GONE);
+        gridBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_CONTROLS), 32, v -> hud.openControlCenter(v));
+        settingsBtn = pillButton(pillRow, avatar(), 46, v -> settings.openSettings(v));
+        pill.addView(pillRow, new FrameLayout.LayoutParams(-2, -1));
+        pill.setClipChildren(false);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-2, px(68), Gravity.TOP | Gravity.RIGHT);
+        plp.topMargin = px(43);
+        plp.rightMargin = px(43);
+        base.addView(pill, plp);
         fixTopFocus();
 
         caption = new TextView(ctx);
@@ -262,7 +261,7 @@ public class HomeScreen extends FrameLayout {
         HorizontalScrollView scroller = new DockScroller(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroller.setPadding(px(15), px(15), px(15), px(15));
+        scroller.setPadding(px(14), px(15), px(14), px(15));
         scroller.setClipToPadding(false);
         dockRow = new LinearLayout(ctx);
         dockRow.setClipChildren(false); // focused tiles grow a little past the row
@@ -275,6 +274,10 @@ public class HomeScreen extends FrameLayout {
         glass.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
                 v.setClipBounds(new android.graphics.Rect(px(6), -px(400), r - l - px(6), b - t + px(400))));
         base.addView(glass, at(100, 910 - (tileH() + 30), 1720, tileH() + 30));
+
+        peekRow = new LinearLayout(ctx);
+        peekRow.setClipChildren(false);
+        base.addView(peekRow, at(61, 1046, -2, cardH(299)));
 
         wall.showWallpaper(wall.wallpaperKey());
         buildDock();
@@ -492,8 +495,8 @@ public class HomeScreen extends FrameLayout {
 
     // Dock size, in the 1920x1080 layout. Compact fits a seventh app on the dock.
     boolean compact() { return "compact".equals(prefs.getString("dock_size", "normal")); }
-    int tileW() { return compact() ? 270 : 320; }
-    int tileH() { return cardH(tileW()) + 32; } // the card and its margins; the name hangs below the dock
+    int tileW() { return compact() ? 260 : 299; } // a 251 x 151 icon and a 48 gap, as on Apple TV
+    int tileH() { return cardH(tileW()) + 49; } // the icon and its margins; the name hangs below it
 
     void saveDock() {
         // Hidden apps aren't in the shown dock, but they keep a place in the saved one: shown again, they are back on the dock.
@@ -503,6 +506,25 @@ public class HomeScreen extends FrameLayout {
         }
         prefs.edit().putString("dock", TextUtils.join(",", saved)).apply();
         dockVersion++;
+    }
+
+    LinearLayout peekRow;
+
+    // Under the dock, the tops of the next row of apps show at the bottom of the screen, as on Apple TV:
+    // a hint that Down leads to all of them.
+    void buildPeek(Map<String, String> apps) {
+        if (peekRow == null) return;
+        peekRow.removeAllViews();
+        int n = 0;
+        for (String p : apps.keySet()) {
+            if (dock.contains(p)) continue;
+            if (n++ == 7) break;
+            Tv.Card c = new Tv.Card(ctx, px(19));
+            c.setBitmap(Tv.art(this, p, px(cardW(299)), px(cardH(299))));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(cardW(299)), px(cardH(299)));
+            lp.leftMargin = lp.rightMargin = px(24);
+            peekRow.addView(c, lp);
+        }
     }
 
     void buildDock() {
@@ -527,6 +549,7 @@ public class HomeScreen extends FrameLayout {
             dockRow.addView(add, new LinearLayout.LayoutParams(px(tileW()), px(tileH())));
         }
         fixDockEdges();
+        buildPeek(apps);
         if (layers.isEmpty()) dockRow.getChildAt(Math.min(keep, dockRow.getChildCount() - 1)).requestFocus();
     }
 
@@ -536,8 +559,11 @@ public class HomeScreen extends FrameLayout {
     // centred and only as wide as its tiles. The quick menu uses it too, so both docks are the same size.
     int[] dockBox(int tiles) {
         int h = tileH() + 30;
-        int w = dockFit() ? Math.min(1800, Math.max(1, tiles) * tileW() + 30) : 1800;
-        return new int[] {(1920 - w) / 2, 1080 - 130 - h, w, h};
+        if (dockFit()) {
+            int w = Math.min(1826, Math.max(1, tiles) * tileW() + 28);
+            return new int[] {(1920 - w) / 2, 784, w, h};
+        }
+        return new int[] {47, 784, 1920 - 47 + 60, h}; // runs on past the right edge of the screen
     }
 
     // The dock's place. A change of width glides smoothly, always around the centre.
@@ -659,13 +685,14 @@ public class HomeScreen extends FrameLayout {
     int dockLabelMode() { return look.labelsNever() ? 2 : look.labelsOnFocus() ? 1 : 0; }
     int gridLabelMode() { return "off".equals(prefs.getString("drawer_labels", "on")) ? 2 : 1; }
 
-    int cardW(int w) { return w - 32; }
-    int cardH(int w) { return Math.round(cardW(w) * 9f / 16f); }
+    int cardW(int w) { return w - 48; }
+    int cardH(int w) { return Math.round(cardW(w) * 0.6f); } // Apple TV's app icons are 5:3
 
     View tile(final String p, String label, int w, int h, final int where, final String folder) {
-        Tv.Card card = new Tv.Card(ctx, px(16));
+        Tv.Card card = new Tv.Card(ctx, px(19));
         card.setBitmap(Tv.art(this, p, px(cardW(w)), px(cardH(w))));
-        FrameLayout t = cardTile(card, label, w, where == DOCK ? dockLabelMode() : gridLabelMode());
+        FrameLayout t = where == DOCK ? cardTile(card, label, w, (h - cardH(w)) / 2, dockLabelMode())
+                : cardTile(card, label, w, gridLabelMode());
 
         t.setOnClickListener(v -> {
             if (where == PICK) { // choosing apps for a folder: this one goes in
@@ -695,6 +722,10 @@ public class HomeScreen extends FrameLayout {
     // An Apple TV style tile: the card on top, its name underneath. Focused, the card lifts towards you
     // with a soft shadow, glows and catches a band of light, and the name fades in below it.
     FrameLayout cardTile(final Tv.Card card, String label, int w, final int labelMode) {
+        return cardTile(card, label, w, 16, labelMode);
+    }
+
+    FrameLayout cardTile(final Tv.Card card, String label, int w, int top, final int labelMode) {
         final FrameLayout t = new FrameLayout(ctx);
         t.setFocusable(true);
         t.setFocusableInTouchMode(true); // TVs have no touch; this just lets focus land after adb or a reboot
@@ -704,7 +735,7 @@ public class HomeScreen extends FrameLayout {
         t.setClipToPadding(false);
         int cw = cardW(w), ch = cardH(w);
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(px(cw), px(ch), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        clp.topMargin = px(16);
+        clp.topMargin = px(top);
         t.addView(card, clp); // the first child: what wiggles in edit mode
         final TextView name = new TextView(ctx);
         style(name, 26, semibold);
@@ -716,7 +747,7 @@ public class HomeScreen extends FrameLayout {
         name.setShadowLayer(px(8), 0, px(1), 0x99000000);
         // A fixed height: on the dock the name sits below the tile's own box, where wrap_content would measure to nothing.
         FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, px(40), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        nlp.topMargin = px(16 + ch + 20);
+        nlp.topMargin = px(top + ch + 20);
         t.addView(name, nlp);
         if (labelMode == 2) name.setVisibility(View.GONE);
         final float rest = labelMode == 1 ? 0f : 0.7f;
@@ -889,6 +920,31 @@ public class HomeScreen extends FrameLayout {
             t.animate().scaleX(has ? lift : 1).scaleY(has ? lift : 1).setDuration(has ? 180 : 100).setInterpolator(ease).start();
         });
         return t;
+    }
+
+    // A round button in the status capsule.
+    View pillButton(LinearLayout row, View content, int size, View.OnClickListener click) {
+        FrameLayout b = focusTile(28, 1.08f, true);
+        b.setId(View.generateViewId());
+        b.addView(content, new FrameLayout.LayoutParams(px(size), px(size), Gravity.CENTER));
+        b.setOnClickListener(click);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(56), px(56));
+        lp.leftMargin = lp.rightMargin = px(3);
+        row.addView(b, lp);
+        return b;
+    }
+
+    // The profile picture at the end of the capsule: the TV's first initial on a warm circle.
+    View avatar() {
+        TextView a = new TextView(ctx);
+        style(a, 22, semibold);
+        a.setGravity(Gravity.CENTER);
+        String name = Settings.Global.getString(ctx.getContentResolver(), "device_name");
+        a.setText(name == null || name.isEmpty() ? "TV" : name.substring(0, 1).toUpperCase());
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {0xFFFFB340, 0xFFFF4F7B});
+        d.setShape(GradientDrawable.OVAL);
+        a.setBackground(d);
+        return a;
     }
 
     View addIcon(String asset, int x, View.OnClickListener click) {

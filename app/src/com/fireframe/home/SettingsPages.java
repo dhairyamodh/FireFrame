@@ -69,7 +69,7 @@ final class SettingsPages {
 
     static final String[] SLIDE_VALUES = {"0", "1", "5", "15", "60"}; // minutes; 0 is off
     static final String[] OFF_ON = {"off", "on"}, OFF_ON_SHOWN = {"Off", "On"}, OFF_ON_SHOWN_REV = {"On", "Off"};
-    static final int[] GLASS_TINTS = {0x30FFFFFF, 0x1AFFFFFF, 0x47000000}; // light, normal, dark: a frost over the wallpaper
+    static final int[] GLASS_TINTS = {0x14FFFFFF, 0x2E000000, 0x5C000000}; // light, normal, dark: smoky glass over the wallpaper
     static final String[] NIGHT_STRENGTHS = {"light", "medium", "strong"};
     static final float[] NIGHT_ALPHAS = {0.28f, 0.42f, 0.58f};
 

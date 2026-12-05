@@ -33,9 +33,9 @@ final class Folders {
             if (shownApps.size() == 4) break;
             if (s.isInstalled(p)) shownApps.add(p);
         }
-        Tv.Card card = new Tv.Card(s.ctx, s.px(16));
+        Tv.Card card = new Tv.Card(s.ctx, s.px(19));
         card.setBitmap(Tv.folderArt(s, shownApps, s.px(s.cardW(w)), s.px(s.cardH(w))));
-        FrameLayout t = s.cardTile(card, folderName(token), w, s.dockLabelMode());
+        FrameLayout t = s.cardTile(card, folderName(token), w, (h - s.cardH(w)) / 2, s.dockLabelMode());
         t.setOnClickListener(v -> openFolder(token, v));
         t.setOnLongClickListener(v -> { s.move.startMove(v); return true; });
         t.setOnKeyListener((v, k, e) -> {
