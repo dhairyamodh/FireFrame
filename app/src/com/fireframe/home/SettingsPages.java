@@ -255,18 +255,20 @@ final class SettingsPages {
         label.setPadding(s.px(30), 0, 0, 0);
         value.setPadding(0, 0, s.px(30), 0);
         label.setText(labelText);
-        value.setText(valueText);
-        if ("›".equals(valueText)) {
-            // tvOS draws a larger, thin grey chevron rather than a text-sized one.
-            value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s.px(50));
-            value.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
-            value.setIncludeFontPadding(false);
-            value.setTranslationY(-s.px(3));
-            value.setAlpha(0.4f);
-        }
+        valueText(value, valueText);
         row.addView(label, new FrameLayout.LayoutParams(-2, -2, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         row.addView(value, new FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
         return row;
+    }
+
+    // A row's value; a chevron is drawn larger and thinner, in grey, as tvOS does.
+    void valueText(TextView value, String text) {
+        value.setText(text);
+        boolean chevron = "›".equals(text);
+        value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s.px(chevron ? 50 : 34));
+        value.setTypeface(chevron ? android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL) : s.medium);
+        value.setTranslationY(chevron ? -s.px(3) : 0);
+        value.setAlpha(chevron ? 0.4f : 0.5f);
     }
 
     LinearLayout.LayoutParams rowParams() {
@@ -308,6 +310,33 @@ final class SettingsPages {
     }
 
     // Moves a setting to its next value and applies it.
+    // The options of one setting, the current one ticked; OK picks it and goes back, as on tvOS 26.
+    void openChoices(final Setting st, View anchor) {
+        FrameLayout layer = pageLayer(L.t(st.label));
+        LinearLayout list = new LinearLayout(s.ctx);
+        list.setOrientation(LinearLayout.VERTICAL);
+        String now = s.prefs.getString(st.key, st.def);
+        View current = null;
+        for (int i = 0; i < st.values.length; i++) {
+            final String val = st.values[i];
+            boolean on = val.equals(now);
+            FrameLayout row = row(L.t(st.shown[i]), on ? "\u2713" : "");
+            if (on) {
+                current = row;
+                ((TextView) row.getChildAt(2)).setAlpha(1f);
+            }
+            row.setOnClickListener(v -> {
+                set(st, val);
+                s.closeLayer();
+                for (Runnable r : pageRedraws) r.run();
+            });
+            list.addView(row, rowParams());
+            if (current == null && i == 0) current = row;
+        }
+        addList(layer, list);
+        s.openLayer(layer, anchor, current);
+    }
+
     void cycle(Setting st) {
         int i = Arrays.asList(st.values).indexOf(s.prefs.getString(st.key, st.def));
         set(st, st.values[(i + 1) % st.values.length]);
@@ -367,10 +396,10 @@ final class SettingsPages {
         View first = null;
         for (final Setting st : rows) {
             final FrameLayout row = row("", "");
-            final TextView label = (TextView) row.getChildAt(0), value = (TextView) row.getChildAt(1);
+            final TextView label = (TextView) row.getChildAt(1), value = (TextView) row.getChildAt(2); // 0 is the glass
             redraw.add(() -> {
                 label.setText(L.t(st.label));
-                value.setText(settingValue(st));
+                valueText(value, settingValue(st));
                 // Shown as soon as a check finds a newer release, not only on the next open of this page.
                 if ("update_install".equals(st.key)) row.setVisibility(Updater.available(s.ctx) == null ? View.GONE : View.VISIBLE);
             });
@@ -403,8 +432,10 @@ final class SettingsPages {
                     });
                 } else if (st.values == null) {
                     openCityEntry(v);
+                } else if (st.values.length > 2) {
+                    openChoices(st, v); // tvOS: a choice of several opens its own list with a checkmark
                 } else {
-                    cycle(st);
+                    cycle(st); // ...while On/Off flips in place
                     for (Runnable r : pageRedraws) r.run();
                 }
             });
