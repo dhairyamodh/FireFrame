@@ -40,7 +40,6 @@ final class QuickMenu {
         glass.setBackground(g);
         t.addView(glass, new FrameLayout.LayoutParams(-1, -1));
         HudIcon icon = new HudIcon(s, kind);
-        if (kind == HUD_WIFI && sub != null) icon.setBaseColor(0xFF0091FF); // connected: tvOS blue
         if (kind == HUD_SLEEP) {
             icon.setFilled(s.look.nightActive());
             nightIcons.add(icon);
