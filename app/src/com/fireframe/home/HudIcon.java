@@ -26,7 +26,15 @@ final class HudIcon extends View {
     }
 
     // Dark on a focused white button, white otherwise; the bitmap icons are white, so they are tinted too.
+    int baseColor = 0xFFFFFFFF; // its colour at rest: white, or e.g. blue for a connected Wi-Fi
+
+    void setBaseColor(int color) {
+        baseColor = color;
+        setTint(color);
+    }
+
     void setTint(int color) {
+        if (color == 0xFFFFFFFF) color = baseColor;
         symColor = color;
         if (sym != null) sym.setTint(color);
         line.setColor(color);

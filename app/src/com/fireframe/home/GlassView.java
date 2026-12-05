@@ -41,10 +41,21 @@ final class GlassView extends FrameLayout {
         return this;
     }
 
+    final Paint lens = new Paint(Paint.ANTI_ALIAS_FLAG);
+
     GlassView liquid() {
         liquid = true;
         rim.setStyle(Paint.Style.STROKE);
-        rim.setStrokeWidth(Math.max(1.5f, s.px(2f)));
+        rim.setStrokeWidth(Math.max(2f, s.px(2.6f)));
+        lens.setStyle(Paint.Style.STROKE);
+        lens.setStrokeWidth(s.px(10));
+        // tvOS 26 glass is vivid, not grey: the colours behind it come through stronger and a touch brighter.
+        android.graphics.ColorMatrix cm = new android.graphics.ColorMatrix();
+        cm.setSaturation(1.7f);
+        android.graphics.ColorMatrix lift = new android.graphics.ColorMatrix();
+        lift.setScale(1.12f, 1.12f, 1.12f, 1f);
+        cm.postConcat(lift);
+        photo.setColorFilter(new android.graphics.ColorMatrixColorFilter(cm));
         return this;
     }
 
@@ -53,9 +64,16 @@ final class GlassView extends FrameLayout {
         super.onSizeChanged(w, h, ow, oh);
         if (!liquid || h == sheenH) return;
         sheenH = h;
-        sheen.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.55f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-        rim.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[] {0x73FFFFFF, 0x26FFFFFF, 0x0FFFFFFF, 0x2EFFFFFF},
-                new float[] {0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+        sheen.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.4f, 0x0FFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        // The rim catches light from the top left and, more weakly, the bottom right, as tvOS 26's glass does.
+        float d = Math.max(w, h);
+        rim.setShader(new android.graphics.LinearGradient(0, 0, d * 0.7f, d * 0.7f,
+                new int[] {0xCCFFFFFF, 0x40FFFFFF, 0x14FFFFFF, 0x40FFFFFF, 0x99FFFFFF},
+                new float[] {0f, 0.25f, 0.5f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+        // Just inside the rim, a soft band of light: the thickness of the glass bending the picture at its edge.
+        lens.setShader(new android.graphics.LinearGradient(0, 0, d * 0.7f, d * 0.7f,
+                new int[] {0x29FFFFFF, 0x08FFFFFF, 0x00FFFFFF, 0x08FFFFFF, 0x1FFFFFFF},
+                new float[] {0f, 0.3f, 0.5f, 0.7f, 1f}, Shader.TileMode.CLAMP));
     }
 
     void radiusTo(float r) {
@@ -105,11 +123,16 @@ final class GlassView extends FrameLayout {
         }
         c.drawRoundRect(rect, radius, radius, tint);
         if (!light && mood != 0) {
-            moodPaint.setColor(mood);
+            // Liquid tiles take only half the shade, so they stay clear rather than going grey.
+            moodPaint.setColor(liquid ? (mood & 0x00FFFFFF) | (((mood >>> 24) / 2) << 24) : mood);
             c.drawRoundRect(rect, radius, radius, moodPaint);
         }
         if (liquid) {
             c.drawRoundRect(rect, radius, radius, sheen);
+            float l = lens.getStrokeWidth() / 2;
+            rect.inset(l, l);
+            c.drawRoundRect(rect, Math.max(0, radius - l), Math.max(0, radius - l), lens);
+            rect.set(0, 0, getWidth(), getHeight());
             float e = rim.getStrokeWidth() / 2;
             rect.inset(e, e);
             c.drawRoundRect(rect, radius - e, radius - e, rim);
