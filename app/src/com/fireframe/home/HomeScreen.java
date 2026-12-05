@@ -271,8 +271,9 @@ public class HomeScreen extends FrameLayout {
         glass.setClipChildren(false);
         base.setClipChildren(false); // a focused card and its name reach past the dock, up and down
         // ...but never past its sides: cards scroll inside the glass.
-        glass.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-                v.setClipBounds(new android.graphics.Rect(px(6), -px(400), r - l - px(6), b - t + px(400))));
+        // The clip is on the row, not the glass, so the glass keeps its rounded ends and rim.
+        scroller.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                v.setClipBounds(new android.graphics.Rect(px(8), -px(400), r - l - px(8), b - t + px(400))));
         base.addView(glass, at(100, 910 - (tileH() + 30), 1720, tileH() + 30));
 
         peekRow = new LinearLayout(ctx);
