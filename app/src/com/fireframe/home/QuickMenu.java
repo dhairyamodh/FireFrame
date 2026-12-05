@@ -81,6 +81,7 @@ final class QuickMenu {
         ccTab = -1;
         nightIcons.clear();
         FrameLayout layer = new FrameLayout(s.ctx);
+        layer.setClipChildren(false); // a focused tile grows past the grid's edge
         View dim = new View(s.ctx);
         dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x26000000, 0x40000000, 0x8C000000}));
         layer.addView(dim, new FrameLayout.LayoutParams(-1, -1));
@@ -188,7 +189,7 @@ final class QuickMenu {
         final View from = ccFrom;
         if (i == 2) {
             cc(HUD_SETTINGS, "Settings", null, () -> { s.closeLayer(false); s.settings.openSettings(from); });
-            cc(HUD_PROFILE, "About", deviceName(), () -> { s.closeLayer(false); s.settings.openAbout(from); });
+            cc(HUD_PROFILE, "About This TV", null, () -> { s.closeLayer(false); s.settings.openAbout(from); });
         } else if (i == 1) {
             cc(HUD_WIFI, "Wi-Fi", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); });
             cc(HUD_SLEEP, "Night Mode", null, () -> {

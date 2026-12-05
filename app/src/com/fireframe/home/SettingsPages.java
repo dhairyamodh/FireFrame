@@ -221,11 +221,12 @@ final class SettingsPages {
         FrameLayout layer = new FrameLayout(s.ctx);
         layer.addView(new GlassView(s, 0, 0x73000000), new FrameLayout.LayoutParams(-1, -1));
         TextView title = new TextView(s.ctx);
-        s.style(title, 48, s.display);
+        s.style(title, 57, s.display); // Title 2, in the soft grey tvOS 26 uses for page titles
+        title.setAlpha(0.5f);
         title.setGravity(Gravity.CENTER);
         title.setText(titleText);
         title.setTag("title");
-        layer.addView(title, s.at(0, 66, 1920, -2));
+        layer.addView(title, s.at(0, 54, 1920, -2));
         View icon = new Tv.SettingsIcon(s.ctx);
         icon.setElevation(s.px(24));
         icon.setOutlineProvider(new android.view.ViewOutlineProvider() {
@@ -233,15 +234,23 @@ final class SettingsPages {
                 o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getWidth() * 0.225f);
             }
         });
-        layer.addView(icon, s.at(290, 360, 340, 340));
+        layer.addView(icon, s.at(255, 237, 540, 540)); // as large as tvOS 26's device picture
         return layer;
     }
 
     FrameLayout row(String labelText, String valueText) {
-        FrameLayout row = s.focusTile(16, 1.05f, true); // tvOS: a focused row turns white, rounds and grows a little
+        // tvOS 26: every row is a pill of faint glass; the focused one turns white and grows a little.
+        FrameLayout row = s.focusTile(33, 1.02f, true);
+        View glass = new View(s.ctx);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(0x1CFFFFFF);
+        g.setCornerRadius(s.px(33));
+        glass.setBackground(g);
+        row.addView(glass, new FrameLayout.LayoutParams(-1, -1));
         TextView label = new TextView(s.ctx), value = new TextView(s.ctx);
-        s.style(label, 29, s.medium); // Body: 29 Medium
-        s.style(value, 29, s.medium);
+        s.style(label, 34, s.medium);
+        s.style(value, 34, s.medium);
+        value.setAlpha(0.5f);
         value.setAlpha(0.6f);
         label.setPadding(s.px(30), 0, 0, 0);
         value.setPadding(0, 0, s.px(30), 0);
@@ -253,8 +262,8 @@ final class SettingsPages {
     }
 
     LinearLayout.LayoutParams rowParams() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(880), s.px(70));
-        lp.bottomMargin = s.px(6);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(778), s.px(66));
+        lp.bottomMargin = s.px(14);
         return lp;
     }
 
@@ -265,10 +274,10 @@ final class SettingsPages {
         sv.setClipToPadding(false);
         sv.setClipChildren(false);
         list.setClipChildren(false);
-        sv.setPadding(s.px(860), s.px(30), s.px(140), s.px(120));
+        sv.setPadding(s.px(1060), s.px(30), s.px(82), s.px(120));
         sv.addView(list);
         FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -1);
-        slp.topMargin = s.px(170);
+        slp.topMargin = s.px(160);
         layer.addView(sv, slp);
     }
 
