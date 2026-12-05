@@ -1507,7 +1507,7 @@ public class HomeScreen extends FrameLayout {
             layer.setAlpha(1f);
             pushed.add(prev);
             slideContent(prev, 0, -px(75), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> prev.setVisibility(View.INVISIBLE));
-            slideContent(layer, px(126), 0, 0f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
+            slideContent(layer, px(126), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
             if (focus != null) focus.requestFocus();
             return;
         }
@@ -1524,6 +1524,12 @@ public class HomeScreen extends FrameLayout {
         for (int i = 1; i < page.getChildCount(); i++) {
             View c = page.getChildAt(i);
             c.animate().cancel();
+            if ("still".equals(c.getTag())) { // shared by both pages: it doesn't move
+                c.setTranslationX(0);
+                c.setAlpha(1f);
+                if (i == page.getChildCount() - 1 && end != null) end.run();
+                continue;
+            }
             c.setTranslationX(fromX);
             c.setAlpha(fromA);
             c.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -1572,7 +1578,7 @@ public class HomeScreen extends FrameLayout {
             Sounds.back(ctx);
             layer.animate().cancel();
             slideContent(layer, 0, px(82), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> root.removeView(layer));
-            slideContent(under, -px(97), 0, 0f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
+            slideContent(under, -px(97), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
         } else if (animate) {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);

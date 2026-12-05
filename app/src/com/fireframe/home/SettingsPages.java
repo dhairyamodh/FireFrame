@@ -236,6 +236,7 @@ final class SettingsPages {
                 o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getWidth() * 0.225f);
             }
         });
+        icon.setTag("still"); // the same picture on every page: it stays put as pages slide
         layer.addView(icon, s.at(255, 237, 540, 540)); // as large as tvOS 26's device picture
         return layer;
     }
