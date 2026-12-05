@@ -111,7 +111,7 @@ public class HomeScreen extends FrameLayout {
     PackageManager pm;
     int screenW, screenH;
     float s;
-    Typeface light, medium, semibold;
+    Typeface light, display, displayMedium, medium, semibold; // display: Inter Display, cut for large sizes like SF Pro Display
     FrameLayout root, base;
     ImageView wallView, wallFade; // wallFade fades the next photo in over wallView
     GlassView glass;
@@ -178,7 +178,9 @@ public class HomeScreen extends FrameLayout {
         screenW = Math.max(dm.widthPixels, dm.heightPixels);
         screenH = Math.min(dm.widthPixels, dm.heightPixels);
         s = screenW / 1920f; // laid out at 1920x1080, scaled to the real screen
-        light = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Light.ttf");
+        light = Typeface.createFromAsset(ctx.getAssets(), "fonts/InterDisplay-Light.ttf");
+        display = Typeface.createFromAsset(ctx.getAssets(), "fonts/InterDisplay-SemiBold.ttf");
+        displayMedium = Typeface.createFromAsset(ctx.getAssets(), "fonts/InterDisplay-Medium.ttf");
         medium = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Medium.ttf");
         semibold = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-SemiBold.ttf");
         Sounds.init(ctx);
@@ -212,7 +214,7 @@ public class HomeScreen extends FrameLayout {
 
         // Under the clock: the date and the weather, if they're turned on in the settings.
         dateLine = new TextView(ctx);
-        style(dateLine, 30, medium);
+        style(dateLine, 32, displayMedium);
         dateLine.setGravity(Gravity.CENTER);
         dateLine.setAlpha(0.85f);
         dateLine.setShadowLayer(px(10), 0, px(1), 0x80000000);
@@ -229,9 +231,13 @@ public class HomeScreen extends FrameLayout {
         gridBtn = addIcon("grid_view", 1920 - 140 - 76 * 2 - 24, new View.OnClickListener() {
             @Override public void onClick(View v) { openDrawer(v); }
         });
-        settingsBtn = addIcon("settings", 1920 - 140 - 76, new View.OnClickListener() {
-            @Override public void onClick(View v) { settings.openSettings(v); } // straight into Settings, as on Apple TV
+        // Apple TV has one way in to everything else: Control Center, in the top right corner.
+        settingsBtn = addIconView(new HudIcon(this, QuickMenu.HUD_CONTROLS), 1920 - 140 - 76, new View.OnClickListener() {
+            @Override public void onClick(View v) { hud.openControlCenter(v); }
         });
+        moonBtn.setVisibility(View.GONE); // night mode, wallpaper and all apps live in Control Center now
+        imageBtn.setVisibility(View.GONE);
+        gridBtn.setVisibility(View.GONE);
         fixTopFocus();
 
         caption = new TextView(ctx);
@@ -253,7 +259,7 @@ public class HomeScreen extends FrameLayout {
 
         // The dock: a frosted glass bar, its apps scrolling sideways inside it.
         glass = new GlassView(this, 44, look.glassTint()).liquid();
-        HorizontalScrollView scroller = new HorizontalScrollView(ctx);
+        HorizontalScrollView scroller = new DockScroller(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroller.setPadding(px(15), px(15), px(15), px(15));
@@ -264,7 +270,10 @@ public class HomeScreen extends FrameLayout {
         scroller.addView(dockRow, new FrameLayout.LayoutParams(-2, -1));
         glass.addView(scroller, new FrameLayout.LayoutParams(-1, -1));
         glass.setClipChildren(false);
-        base.setClipChildren(false); // a focused card and its name reach past the dock
+        base.setClipChildren(false); // a focused card and its name reach past the dock, up and down
+        // ...but never past its sides: cards scroll inside the glass.
+        glass.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+                v.setClipBounds(new android.graphics.Rect(px(6), -px(400), r - l - px(6), b - t + px(400))));
         base.addView(glass, at(100, 910 - (tileH() + 30), 1720, tileH() + 30));
 
         wall.showWallpaper(wall.wallpaperKey());
@@ -608,6 +617,42 @@ public class HomeScreen extends FrameLayout {
         }
     }
 
+    // The dock's row. Android jumps a scroll view to the focused child; this glides instead, the way Apple TV's
+    // rows move, and keeps the focused card a margin in from the glass's edges so it never sits half outside.
+    class DockScroller extends HorizontalScrollView {
+        android.animation.ObjectAnimator glideAnim;
+
+        DockScroller(Context c) { super(c); }
+
+        @Override
+        protected int computeScrollDeltaToGetChildRectOnScreen(android.graphics.Rect r) {
+            return 0; // no jump: requestChildFocus below glides there
+        }
+
+        @Override
+        public void requestChildFocus(View child, View focused) {
+            super.requestChildFocus(child, focused);
+            if (getChildCount() == 0 || focused == null || focused.getParent() != getChildAt(0)) return;
+            int margin = px(70), w = getWidth(), x = getScrollX();
+            int left = focused.getLeft() + getPaddingLeft(), right = focused.getRight() + getPaddingLeft();
+            int target = x;
+            if (left - x < margin) target = left - margin;
+            else if (right - x > w - margin) target = right - w + margin;
+            int max = Math.max(0, getChildAt(0).getWidth() + getPaddingLeft() + getPaddingRight() - w);
+            target = Math.max(0, Math.min(max, target));
+            if (target == x) return;
+            if (glideAnim != null) glideAnim.cancel();
+            if (snap || !isShown()) {
+                scrollTo(target, 0);
+                return;
+            }
+            glideAnim = android.animation.ObjectAnimator.ofInt(this, "scrollX", x, target);
+            glideAnim.setDuration(300);
+            glideAnim.setInterpolator(liftCurve);
+            glideAnim.start();
+        }
+    }
+
     // ---- Tiles ----
 
     // How a tile shows its name: 0 always, 1 only while focused (as on Apple TV), 2 never.
@@ -644,7 +689,8 @@ public class HomeScreen extends FrameLayout {
         return t;
     }
 
-    final android.view.animation.Interpolator liftCurve = new android.view.animation.OvershootInterpolator(0.9f);
+    // Apple's focus motion: quick out of the blocks, long soft landing, no bounce.
+    final android.view.animation.Interpolator liftCurve = new android.view.animation.PathInterpolator(0.2f, 0.9f, 0.25f, 1f);
 
     // An Apple TV style tile: the card on top, its name underneath. Focused, the card lifts towards you
     // with a soft shadow, glows and catches a band of light, and the name fades in below it.
@@ -678,7 +724,7 @@ public class HomeScreen extends FrameLayout {
         t.setOnFocusChangeListener((v, has) -> {
             if (has && t.getParent() == dockRow) lastDock = dockRow.indexOfChild(t);
             if (has && !snap && isShown()) Sounds.move(ctx);
-            float k = has ? 1.14f : 1f, z = has ? px(30) : 0, ny = has ? px(12) : 0, na = has ? 1f : rest;
+            float k = has ? 1.1f : 1f, z = has ? px(26) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
             t.setTranslationZ(has ? px(2) : 0); // over its neighbours while it is bigger than its place
             card.animate().cancel();
             name.animate().cancel();
@@ -692,8 +738,8 @@ public class HomeScreen extends FrameLayout {
                 name.setTranslationY(ny);
                 return;
             }
-            card.animate().scaleX(k).scaleY(k).translationZ(z).setDuration(has ? 300 : 200)
-                    .setInterpolator(has ? liftCurve : ease).start();
+            card.animate().scaleX(k).scaleY(k).translationZ(z).setDuration(has ? 260 : 220)
+                    .setInterpolator(liftCurve).start();
             name.animate().alpha(na).translationY(ny).setDuration(has ? 240 : 120).setStartDelay(has ? 40 : 0).start();
             card.glowTo(has ? 1f : 0f);
             if (has) card.sweep();
@@ -1132,7 +1178,7 @@ public class HomeScreen extends FrameLayout {
         FrameLayout layer = new FrameLayout(ctx);
         layer.addView(new GlassView(this, 0, 0x59000000), new FrameLayout.LayoutParams(-1, -1));
         TextView title = new TextView(ctx);
-        style(title, 48, semibold);
+        style(title, 52, display);
         title.setText(titleText);
         layer.addView(title, at(140, 64, -2, -2));
         TextView hint = new TextView(ctx);

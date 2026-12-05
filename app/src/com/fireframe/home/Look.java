@@ -78,7 +78,7 @@ final class Look {
     // Shows or hides the moon button and fades the night veil in or out.
     void applyNight() {
         boolean enabled = !"off".equals(s.prefs.getString("night", "off"));
-        int vis = enabled ? View.VISIBLE : View.GONE;
+        int vis = View.GONE; // the switch for night mode is in Control Center now
         if (s.moonBtn.getVisibility() != vis) {
             s.moonBtn.setVisibility(vis);
             s.fixTopFocus();

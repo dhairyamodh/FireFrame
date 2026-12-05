@@ -42,6 +42,7 @@ final class HudIcon extends View {
         line.setColor(0xFFFFFFFF);
         if (kind == QuickMenu.HUD_APPS) bmp = s.bitmap("ui/grid_view.png");
         if (kind == QuickMenu.HUD_SETTINGS) bmp = s.bitmap("ui/settings.png");
+        if (kind == QuickMenu.HUD_IMAGE) bmp = s.bitmap("ui/image.png");
     }
 
     @Override
@@ -50,6 +51,39 @@ final class HudIcon extends View {
         if (bmp != null) {
             box.set(w * 0.14f, h * 0.14f, w * 0.86f, h * 0.86f);
             c.drawBitmap(bmp, null, box, line);
+            return;
+        }
+        if (kind == QuickMenu.HUD_CONTROLS) { // Control Center: two switches, one on each side
+            float r = h * 0.13f;
+            box.set(w * 0.12f, h * 0.34f - r, w * 0.88f, h * 0.34f + r);
+            c.drawRoundRect(box, r, r, line);
+            box.set(w * 0.12f, h * 0.68f - r, w * 0.88f, h * 0.68f + r);
+            c.drawRoundRect(box, r, r, line);
+            line.setStyle(Paint.Style.FILL);
+            c.drawCircle(w * 0.12f + r, h * 0.34f, r * 0.62f, line);
+            c.drawCircle(w * 0.88f - r, h * 0.68f, r * 0.62f, line);
+            line.setStyle(Paint.Style.STROKE);
+            return;
+        }
+        if (kind == QuickMenu.HUD_WIFI) {
+            float cx = w * 0.5f, cy = h * 0.8f;
+            for (float r : new float[] {w * 0.2f, w * 0.38f, w * 0.56f}) {
+                box.set(cx - r, cy - r, cx + r, cy + r);
+                c.drawArc(box, 225, 90, false, line);
+            }
+            line.setStyle(Paint.Style.FILL);
+            c.drawCircle(cx, cy, w * 0.06f, line);
+            line.setStyle(Paint.Style.STROKE);
+            return;
+        }
+        if (kind == QuickMenu.HUD_REMOTE) {
+            box.set(w * 0.32f, h * 0.08f, w * 0.68f, h * 0.92f);
+            c.drawRoundRect(box, w * 0.18f, w * 0.18f, line);
+            c.drawCircle(w * 0.5f, h * 0.3f, w * 0.09f, line);
+            line.setStyle(Paint.Style.FILL);
+            c.drawCircle(w * 0.5f, h * 0.58f, w * 0.035f, line);
+            c.drawCircle(w * 0.5f, h * 0.72f, w * 0.035f, line);
+            line.setStyle(Paint.Style.STROKE);
             return;
         }
         if (kind == QuickMenu.HUD_PROFILE) {

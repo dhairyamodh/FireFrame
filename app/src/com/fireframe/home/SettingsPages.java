@@ -221,7 +221,7 @@ final class SettingsPages {
         FrameLayout layer = new FrameLayout(s.ctx);
         layer.addView(new GlassView(s, 0, 0x73000000), new FrameLayout.LayoutParams(-1, -1));
         TextView title = new TextView(s.ctx);
-        s.style(title, 44, s.semibold);
+        s.style(title, 48, s.display);
         title.setGravity(Gravity.CENTER);
         title.setText(titleText);
         title.setTag("title");
