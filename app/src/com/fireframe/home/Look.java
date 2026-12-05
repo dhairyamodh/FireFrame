@@ -18,8 +18,8 @@ final class Look {
 
     // ---- Night mode ----
 
-    boolean labelsOnFocus() { return "focus".equals(s.prefs.getString("labels", "focus")); }
-    boolean labelsNever() { return "never".equals(s.prefs.getString("labels", "focus")); }
+    boolean labelsOnFocus() { return "focus".equals(s.prefs.getString("labels", "never")); }
+    boolean labelsNever() { return "never".equals(s.prefs.getString("labels", "never")); }
 
     // The clock's size, and the date and weather line under it, which moves with it.
     // The time is a fixed size in the status capsule now; the clock size setting no longer moves anything.
@@ -68,7 +68,7 @@ final class Look {
     // Shows or hides the moon button and fades the night veil in or out.
     void applyNight() {
         boolean enabled = !"off".equals(s.prefs.getString("night", "off"));
-        int vis = View.VISIBLE; // the moon is always in the status capsule
+        int vis = View.GONE; // night mode is in Control Center's General panel
         if (s.moonBtn.getVisibility() != vis) {
             s.moonBtn.setVisibility(vis);
             s.fixTopFocus();

@@ -93,7 +93,7 @@ final class SettingsPages {
     static final Setting[] DOCK_SETTINGS = {
         new Setting("dock_size", "Onscreen item size", "normal", new String[] {"normal", "large"}, new String[] {"Default", "Large"}),
         new Setting("dock_fit", "Dynamic dock", "off", OFF_ON, OFF_ON_SHOWN),
-        new Setting("labels", "Labels", "focus", new String[] {"always", "focus", "never"}, new String[] {"Always", "Only when selected", "Never"}),
+        new Setting("labels", "Labels", "never", new String[] {"always", "focus", "never"}, new String[] {"Always", "Only when selected", "Never"}),
         new Setting("drawer_labels", "App names in the drawer", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
         new Setting("glass", "Glass", "normal", new String[] {"light", "normal", "dark"}, new String[] {"Light", "Normal", "Dark"}),
         new Setting("recent", "Recently used apps", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),

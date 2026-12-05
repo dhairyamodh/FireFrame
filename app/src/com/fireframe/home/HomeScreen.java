@@ -184,6 +184,8 @@ public class HomeScreen extends FrameLayout {
         medium = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Medium.ttf");
         semibold = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-SemiBold.ttf");
         Sounds.init(ctx);
+        // tvOS 26 shows no names under the home screen's icons: once, switch earlier installs to that too.
+        if (!prefs.contains("labels_tvos26")) prefs.edit().putString("labels", "never").putBoolean("labels_tvos26", true).apply();
 
         root = this;
         root.setBackgroundColor(0xFF000000);
@@ -224,13 +226,12 @@ public class HomeScreen extends FrameLayout {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
         tlp.rightMargin = px(14);
         pillRow.addView(clock, tlp);
-        imageBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_WIFI), 30, v -> settings.openSystem("sys_network", v));
-        moonBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_SLEEP), 30, v -> {
-            if ("off".equals(prefs.getString("night", "off"))) prefs.edit().putString("night", "manual").apply();
-            look.toggleNight();
-        });
-        gridBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_CONTROLS), 32, v -> hud.openControlCenter(v));
-        settingsBtn = pillButton(pillRow, avatar(), 46, v -> settings.openSettings(v));
+        // The same buttons, in the same places, as Control Center's tabs: opening it only drops its panel below.
+        settingsBtn = pillButton(pillRow, avatar(), QuickMenu.TAB_SIZES[0], v -> hud.openControlCenter(v, 0));
+        gridBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_CONTROLS), QuickMenu.TAB_SIZES[1], v -> hud.openControlCenter(v, 1));
+        imageBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_IMAGE), QuickMenu.TAB_SIZES[2], v -> hud.openControlCenter(v, 2));
+        moonBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_SLEEP), 30, v -> look.toggleNight());
+        moonBtn.setVisibility(View.GONE); // night mode lives in Control Center now
         pill.addView(pillRow, new FrameLayout.LayoutParams(-2, -1));
         pill.setClipChildren(false);
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-2, px(68), Gravity.TOP | Gravity.RIGHT);
@@ -1312,12 +1313,22 @@ public class HomeScreen extends FrameLayout {
     // slide: the app grid rises from below, the way Apple TV scrolls from the top row into all the apps.
     // Everything else zooms in softly from a little larger, as Apple TV's screens do.
     void openLayer(ViewGroup layer, View returnFocus, View focus, boolean slide) {
+        openLayer(layer, returnFocus, focus, slide, true);
+    }
+
+    // zoom false: the layer is in place at once (Control Center, whose tab row sits exactly on the capsule and
+    // must not move); it animates its own parts.
+    void openLayer(ViewGroup layer, View returnFocus, View focus, boolean slide, boolean zoom) {
         layer.setTag(returnFocus);
         layer.setClickable(true);
         top().setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         layers.add(layer);
         root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
         nightScrim.bringToFront();
+        if (!zoom) {
+            if (focus != null) focus.requestFocus();
+            return;
+        }
         layer.setAlpha(0);
         layer.setLayerType(View.LAYER_TYPE_HARDWARE, null); // one texture while it moves: smooth on a Fire TV Stick
         if (slide) {
@@ -1346,6 +1357,7 @@ public class HomeScreen extends FrameLayout {
             if (animate) base.animate().translationY(0).alpha(1).setDuration(320).setInterpolator(glide).start();
             else { base.setTranslationY(0); base.setAlpha(1); }
         }
+        final boolean still = layer == hud.hudLayer; // Control Center: its tab row stays put as it fades
         if (layer == hud.hudLayer) { // the quick menu was closed (Back, or Home): Amazon's menu under it goes too
             hud.hudLayer = null;
             if (ctx instanceof HomeService) HomeService.hudClosed(-1);
@@ -1355,7 +1367,7 @@ public class HomeScreen extends FrameLayout {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             layer.animate().cancel();
-            layer.animate().alpha(0).translationY(slide ? px(160) : 0).scaleX(slide ? 1 : 1.03f).scaleY(slide ? 1 : 1.03f)
+            layer.animate().alpha(0).translationY(slide ? px(160) : 0).scaleX(slide || still ? 1 : 1.03f).scaleY(slide || still ? 1 : 1.03f)
                     .setDuration(slide ? 280 : 180).setInterpolator(glide).withEndAction(() -> root.removeView(layer)).start();
         } else {
             root.removeView(layer);

@@ -71,7 +71,11 @@ final class QuickMenu {
     int ccTab = -1;
     View ccFrom;
 
-    void openControlCenter(final View from) {
+    static final int[] TAB_SIZES = {46, 32, 34}; // the glyphs of the capsule's buttons and of the tabs: the same
+
+    void openControlCenter(final View from) { openControlCenter(from, 1); }
+
+    void openControlCenter(final View from, int startTab) {
         if (hudLayer != null) return;
         ccFrom = from;
         ccTab = -1;
@@ -81,28 +85,28 @@ final class QuickMenu {
         dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x00000000, 0x14000000, 0x59000000}));
         layer.addView(dim, new FrameLayout.LayoutParams(-1, -1));
 
-        // The tab row, where the status capsule was.
-        GlassView row = new GlassView(s, 42, 0x14FFFFFF).liquid();
+        // The tab row: an exact copy of the status capsule (see HomeScreen), drawn over it.
+        GlassView row = new GlassView(s, 34, 0x73202024).liquid();
         LinearLayout tabs = new LinearLayout(s.ctx);
         tabs.setGravity(Gravity.CENTER_VERTICAL);
-        tabs.setPadding(s.px(26), 0, s.px(8), 0);
+        tabs.setPadding(s.px(26), 0, s.px(6), 0);
         tabs.setClipChildren(false);
         TextView clock = new TextView(s.ctx);
         s.style(clock, 29, s.medium);
         clock.setText(s.clock.getText());
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-        clp.rightMargin = s.px(12);
+        clp.rightMargin = s.px(14);
         tabs.addView(clock, clp);
-        View general = null;
+        View start = null;
         for (int i = 0; i < CC_TABS.length; i++) {
             View content = i == 0 ? s.avatar() : new HudIcon(s, i == 1 ? HUD_CONTROLS : HUD_IMAGE);
-            View t = tab(tabs, content, i == 0 ? 52 : i == 2 ? 44 : 34, i);
-            if (i == 1) general = t;
+            View t = tab(tabs, content, TAB_SIZES[i], i);
+            if (i == startTab) start = t;
         }
         row.addView(tabs, new FrameLayout.LayoutParams(-2, -1));
         row.setClipChildren(false);
-        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(-2, s.px(84), Gravity.TOP | Gravity.RIGHT);
-        rlp.topMargin = s.px(35);
+        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(-2, s.px(68), Gravity.TOP | Gravity.RIGHT);
+        rlp.topMargin = s.px(43);
         rlp.rightMargin = s.px(43);
         layer.addView(row, rlp);
 
@@ -120,13 +124,13 @@ final class QuickMenu {
         lt.enableTransitionType(android.animation.LayoutTransition.CHANGING);
         ccPanel.setLayoutTransition(lt);
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(s.px(600), -2, Gravity.TOP | Gravity.RIGHT);
-        plp.topMargin = s.px(35 + 84 + 18);
+        plp.topMargin = s.px(43 + 68 + 18);
         plp.rightMargin = s.px(43);
         layer.addView(ccPanel, plp);
 
         hudLayer = layer;
-        showTab(1, false);
-        s.openLayer(layer, from, general);
+        showTab(startTab, false);
+        s.openLayer(layer, from, start, false, false);
         // The panel drops down out of the row.
         ccPanel.setPivotX(s.px(600));
         ccPanel.setPivotY(0);
@@ -138,7 +142,7 @@ final class QuickMenu {
 
     // A round tab: clear until focused, then a white disc with a dark glyph. Focusing it shows its panel.
     View tab(LinearLayout row, View content, int size, final int index) {
-        final FrameLayout b = s.focusTile(34, 1.1f, true);
+        final FrameLayout b = s.focusTile(28, 1.08f, true);
         b.setId(View.generateViewId());
         b.addView(content, new FrameLayout.LayoutParams(s.px(size), s.px(size), Gravity.CENTER));
         final View.OnFocusChangeListener look = b.getOnFocusChangeListener();
@@ -150,8 +154,8 @@ final class QuickMenu {
             View t = b.focusSearch(View.FOCUS_DOWN);
             if (t != null) t.requestFocus();
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(68), s.px(68));
-        lp.leftMargin = lp.rightMargin = s.px(7);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(56), s.px(56));
+        lp.leftMargin = lp.rightMargin = s.px(3);
         row.addView(b, lp);
         return b;
     }
