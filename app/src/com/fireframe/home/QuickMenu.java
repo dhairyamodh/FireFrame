@@ -140,11 +140,11 @@ final class QuickMenu {
         ccGrid.setScaleX(0.55f);
         ccGrid.setScaleY(0.55f);
         ccGrid.setAlpha(0f);
-        // The glass works out which part of the picture is behind it when it draws; drawn while the grid was
-        // still small, it would keep showing the wrong part (a different colour) until redrawn.
+        // The glass works out which part of the picture is behind it when it draws, so it is redrawn on every
+        // frame of the move: drawn once, it would keep the wrong part (another colour) and jump when redrawn.
         final View grid = ccGrid;
         ccGrid.animate().scaleX(1).scaleY(1).setDuration(Motion.CC_OPEN_MS).setInterpolator(Motion.CC_OPEN)
-                .withEndAction(() -> s.wall.invalidateGlass(grid)).start();
+                .setUpdateListener(an -> s.wall.invalidateGlass(grid)).start();
         ccGrid.animate().alpha(1).setDuration(130).start();
     }
 
@@ -156,7 +156,7 @@ final class QuickMenu {
             t.setTranslationX(dir * s.px(29));
             final View tile = t;
             t.animate().alpha(1).translationX(0).setStartDelay(0).setDuration(Motion.CC_TAB_MS).setInterpolator(Motion.DECEL)
-                    .withEndAction(() -> s.wall.invalidateGlass(tile)).start();
+                    .setUpdateListener(an -> s.wall.invalidateGlass(tile)).start();
         }
     }
 

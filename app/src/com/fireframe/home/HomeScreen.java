@@ -1489,7 +1489,7 @@ public class HomeScreen extends FrameLayout {
             peekRow.setAlpha(0f);
             // tvOS: the whole home screen scrolls up; the dock's band comes to rest at the top, the grid follows.
             base.animate().translationY(-px(DOCK_Y - 110)).setDuration(DRAWER_MS).setInterpolator(Motion.SCROLL)
-                    .withEndAction(() -> wall.invalidateGlass(base)).start(); // the dock's glass, now at the top
+                    .setUpdateListener(an -> wall.invalidateGlass(glass)).start(); // the dock's glass follows the picture as it moves
             backdrop.animate().alpha(1f).setDuration(DRAWER_MS).start();
         } else {
             layer.setScaleX(1.04f);
@@ -1529,7 +1529,7 @@ public class HomeScreen extends FrameLayout {
             backdrop.animate().cancel();
             if (animate) {
                 base.animate().translationY(0).alpha(1).setDuration(DRAWER_MS).setInterpolator(Motion.SCROLL)
-                        .withEndAction(() -> wall.invalidateGlass(base)).start();
+                        .setUpdateListener(an -> wall.invalidateGlass(glass)).start();
                 backdrop.animate().alpha(0f).setDuration(DRAWER_MS).start();
                 // the peek row comes back only once the grid's first row has landed on its place (below)
             } else { base.setTranslationY(0); base.setAlpha(1); backdrop.setAlpha(0f); peekRow.setAlpha(1f); }
