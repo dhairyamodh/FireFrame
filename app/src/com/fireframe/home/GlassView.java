@@ -12,7 +12,7 @@ import android.widget.FrameLayout;
 // Draws the blurred photo exactly behind itself, so it looks like frosted glass over the wallpaper.
 final class GlassView extends FrameLayout {
     final HomeScreen s;
-    final float radius;
+    float radius;
     final Paint photo = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
     final Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -56,6 +56,11 @@ final class GlassView extends FrameLayout {
         sheen.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.55f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
         rim.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[] {0x73FFFFFF, 0x26FFFFFF, 0x0FFFFFFF, 0x2EFFFFFF},
                 new float[] {0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+    }
+
+    void radiusTo(float r) {
+        radius = r;
+        invalidate();
     }
 
     void setTint(int color) {

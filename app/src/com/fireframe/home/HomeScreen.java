@@ -196,6 +196,10 @@ public class HomeScreen extends FrameLayout {
         wallFade.setScaleType(ImageView.ScaleType.CENTER_CROP);
         wallFade.setAlpha(0f);
         root.addView(wallFade, new FrameLayout.LayoutParams(-1, -1));
+        // Scrolled down into all the apps, the wallpaper frosts over, as on tvOS.
+        backdrop = new GlassView(this, 0, 0x47000000);
+        backdrop.setAlpha(0f);
+        root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
         View scrim = new View(ctx);
         scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] {0x66000000, 0}));
         root.addView(scrim, new FrameLayout.LayoutParams(-1, px(300)));
@@ -366,7 +370,7 @@ public class HomeScreen extends FrameLayout {
     static long homeResetAt; // when the overlay last took a Home press
     boolean snap; // while set, a focus change shows at once instead of fading
     View nightScrim, moonBtn, imageBtn, gridBtn, settingsBtn;
-    GlassView statusPill;
+    GlassView statusPill, backdrop;
     View statusRow;
 
     // Control Center takes over the capsule: its glass fades and its contents give way to Control Center's row.
@@ -1315,7 +1319,7 @@ public class HomeScreen extends FrameLayout {
     }
 
     void openDrawer(View anchor) {
-        showGrid(L.t("Apps"), L.t("Hold OK or press Menu to add an app to Home"), installed(), DRAWER, null, anchor);
+        showAllApps(installed(), anchor);
     }
 
     static final int GRID_W = 320, GRID_H = 252, GRID_COLUMNS = 5;
@@ -1343,6 +1347,40 @@ public class HomeScreen extends FrameLayout {
     }
 
     // A full screen grid of apps: the app drawer, or the inside of a folder.
+    static final int DRAWER_MS = 420;
+
+    // All the apps, as on tvOS 26: the dock's row moves to the top and the other apps follow in rows of six,
+    // the same size as on the dock, with no title; only the focused one shows its name.
+    ViewGroup showAllApps(Map<String, String> apps, View anchor) {
+        FrameLayout layer = new FrameLayout(ctx);
+        layer.setClipChildren(false);
+        ScrollView sv = new ScrollView(ctx);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        sv.setClipToPadding(false);
+        sv.setPadding(px(42 + 24), 0, px(66), px(120));
+        GridLayout grid = new GridLayout(ctx);
+        grid.setClipChildren(false);
+        grid.setColumnCount(tileW() == 298 ? 6 : 5);
+        View first = null;
+        for (Map.Entry<String, String> a : apps.entrySet()) {
+            if (dock.contains(a.getKey())) continue; // those are in the row above
+            View t = tile(a.getKey(), a.getValue(), tileW(), cardH(tileW()) + 112, DRAWER, null);
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = px(tileW());
+            lp.height = px(cardH(tileW()) + 112);
+            grid.addView(t, lp);
+            if (first == null) first = t;
+        }
+        sv.addView(grid);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -1);
+        slp.topMargin = px(415);
+        layer.addView(sv, slp);
+        drawerLayer = layer;
+        openLayer(layer, anchor, first, true);
+        return layer;
+    }
+
     ViewGroup showGrid(String titleText, String hintText, Map<String, String> apps, int where, String folder, View anchor) {
         FrameLayout layer = new FrameLayout(ctx);
         layer.addView(new GlassView(this, 0, 0x59000000), new FrameLayout.LayoutParams(-1, -1));
@@ -1428,13 +1466,17 @@ public class HomeScreen extends FrameLayout {
         layer.setAlpha(0);
         layer.setLayerType(View.LAYER_TYPE_HARDWARE, null); // one texture while it moves: smooth on a Fire TV Stick
         if (slide) {
-            layer.setTranslationY(px(160));
-            base.animate().translationY(-px(120)).alpha(0.3f).setDuration(360).setInterpolator(glide).start();
+            layer.setTranslationY(px(DOCK_Y - 110)); // the grid rises in step with the home screen above it
+            layer.setAlpha(1f);
+            // tvOS: the whole home screen scrolls up; the dock's band comes to rest at the top, the grid follows.
+            base.animate().translationY(-px(DOCK_Y - 110)).setDuration(DRAWER_MS).setInterpolator(liftCurve).start();
+            backdrop.animate().alpha(1f).setDuration(DRAWER_MS).start();
+            peekRow.animate().alpha(0f).setDuration(160).start();
         } else {
             layer.setScaleX(1.04f);
             layer.setScaleY(1.04f);
         }
-        layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? 360 : 260).setInterpolator(glide)
+        layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? liftCurve : glide)
                 .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         if (focus != null) focus.requestFocus();
     }
@@ -1450,8 +1492,12 @@ public class HomeScreen extends FrameLayout {
         if (slide) {
             drawerLayer = null;
             base.animate().cancel();
-            if (animate) base.animate().translationY(0).alpha(1).setDuration(320).setInterpolator(glide).start();
-            else { base.setTranslationY(0); base.setAlpha(1); }
+            backdrop.animate().cancel();
+            if (animate) {
+                base.animate().translationY(0).alpha(1).setDuration(DRAWER_MS).setInterpolator(liftCurve).start();
+                backdrop.animate().alpha(0f).setDuration(DRAWER_MS).start();
+                peekRow.animate().alpha(1f).setStartDelay(120).setDuration(200).start();
+            } else { base.setTranslationY(0); base.setAlpha(1); backdrop.setAlpha(0f); peekRow.setAlpha(1f); }
         }
         final boolean still = layer == hud.hudLayer; // Control Center: its tab row stays put as it fades
         if (still) statusGlass(true);
@@ -1464,8 +1510,8 @@ public class HomeScreen extends FrameLayout {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             layer.animate().cancel();
-            layer.animate().alpha(0).translationY(slide ? px(160) : 0).scaleX(slide || still ? 1 : 1.03f).scaleY(slide || still ? 1 : 1.03f)
-                    .setDuration(slide ? 280 : 180).setInterpolator(glide).withEndAction(() -> root.removeView(layer)).start();
+            layer.animate().alpha(slide ? 1 : 0).translationY(slide ? px(DOCK_Y - 110) : 0).scaleX(slide || still ? 1 : 1.03f).scaleY(slide || still ? 1 : 1.03f)
+                    .setDuration(slide ? DRAWER_MS : 180).setInterpolator(slide ? liftCurve : glide).withEndAction(() -> root.removeView(layer)).start();
         } else {
             root.removeView(layer);
         }

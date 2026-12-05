@@ -146,6 +146,7 @@ final class SettingsPages {
         else if ("sys_remotes".equals(key)) cls = ".tv.controllers_bluetooth_devices.ControllersAndBluetoothActivity";
         else if ("sys_apps".equals(key)) cls = ".tv.applications.ApplicationsActivity";
         else if ("sys_device".equals(key)) cls = ".tv.device.DeviceActivity";
+        else if ("sys_sound".equals(key)) cls = ".tv.display_sounds.DisplayAndSoundsActivity";
         HomeService.pause(true);
         if (cls != null && s.start(new Intent().setClassName(AMAZON_SETTINGS, AMAZON_SETTINGS + cls))) return;
         s.openTvSettings();
@@ -251,11 +252,18 @@ final class SettingsPages {
         s.style(label, 34, s.medium);
         s.style(value, 34, s.medium);
         value.setAlpha(0.5f);
-        value.setAlpha(0.6f);
         label.setPadding(s.px(30), 0, 0, 0);
         value.setPadding(0, 0, s.px(30), 0);
         label.setText(labelText);
         value.setText(valueText);
+        if ("›".equals(valueText)) {
+            // tvOS draws a larger, thin grey chevron rather than a text-sized one.
+            value.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s.px(50));
+            value.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
+            value.setIncludeFontPadding(false);
+            value.setTranslationY(-s.px(3));
+            value.setAlpha(0.4f);
+        }
         row.addView(label, new FrameLayout.LayoutParams(-2, -2, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         row.addView(value, new FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
         return row;

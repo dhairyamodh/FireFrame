@@ -47,7 +47,8 @@ final class HudIcon extends View {
         String name = kind == QuickMenu.HUD_APPS ? "apps" : kind == QuickMenu.HUD_SETTINGS ? "settings"
                 : kind == QuickMenu.HUD_IMAGE ? "wallpaper" : kind == QuickMenu.HUD_WIFI ? "wifi"
                 : kind == QuickMenu.HUD_SLEEP ? "dark_mode" : kind == QuickMenu.HUD_REMOTE ? "settings_remote"
-                : kind == QuickMenu.HUD_PROFILE ? "person" : null;
+                : kind == QuickMenu.HUD_PROFILE ? "person" : kind == QuickMenu.HUD_POWER ? "power"
+                : kind == QuickMenu.HUD_AUDIO ? "volume" : null;
         if (name != null) {
             int id = s.ctx.getResources().getIdentifier("sym_" + name, "drawable", s.ctx.getPackageName());
             if (id != 0) {

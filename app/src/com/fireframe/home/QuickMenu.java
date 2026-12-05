@@ -191,16 +191,30 @@ final class QuickMenu {
             cc(HUD_SETTINGS, "Settings", null, () -> { s.closeLayer(false); s.settings.openSettings(from); });
             cc(HUD_PROFILE, "About This TV", null, () -> { s.closeLayer(false); s.settings.openAbout(from); });
         } else if (i == 1) {
-            cc(HUD_WIFI, "Wi-Fi", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); });
-            cc(HUD_SLEEP, "Night Mode", null, () -> {
+            // As on tvOS 26: a large Power Off square, pills beside and below it, a row of round buttons.
+            View power = cc(HUD_POWER, "Power Off", null, () -> {
+                s.closeLayer(false);
+                if (HomeService.running != null) HomeService.running.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_POWER_DIALOG);
+            });
+            place(power, 0, 0, 2);
+            bigTile(power);
+            place(cc(HUD_WIFI, "Wi-Fi", wifiName(), () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); }), 0, 1, 1);
+            place(cc(HUD_SLEEP, "Night Mode", null, () -> {
                 if ("off".equals(s.prefs.getString("night", "off"))) s.prefs.edit().putString("night", "manual").apply();
                 s.look.toggleNight();
                 refreshNight();
-            });
-            cc(HUD_REMOTE, "Remotes", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
-            cc(HUD_APPS, "All Apps", null, () -> { s.closeLayer(false); s.openDrawer(from); });
-            cc(HUD_CONTROLS, "Display", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_video", from); });
-            cc(HUD_SETTINGS, "Settings", null, () -> { s.closeLayer(false); s.settings.openSettings(from); });
+            }), 1, 1, 1);
+            place(cc(HUD_AUDIO, "Audio", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_sound", from); }), 2, 0, 1);
+            place(cc(HUD_SETTINGS, "Settings", null, () -> { s.closeLayer(false); s.settings.openSettings(from); }), 2, 1, 1);
+            LinearLayout circles = new LinearLayout(s.ctx);
+            circles.setClipChildren(false);
+            circle(circles, HUD_REMOTE, () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
+            circle(circles, HUD_APPS, () -> { s.closeLayer(false); s.openDrawer(from); });
+            circle(circles, HUD_IMAGE, () -> s.wall.nextWallpaper());
+            circle(circles, HUD_PROFILE, () -> { s.closeLayer(false); s.settings.openAbout(from); });
+            GridLayout.LayoutParams clp = new GridLayout.LayoutParams(GridLayout.spec(3), GridLayout.spec(0, 2));
+            clp.topMargin = s.px(16);
+            ccGrid.addView(circles, clp);
         } else {
             cc(HUD_IMAGE, "Next Wallpaper", null, () -> s.wall.nextWallpaper());
             ccToggle(HUD_APPS, "dock_size", "Item Size");
@@ -208,6 +222,65 @@ final class QuickMenu {
             ccToggle(HUD_IMAGE, "glass", "Glass");
         }
         if (animate) dropTiles();
+    }
+
+    // Pins a tile to a cell, so the big square and the pills beside it sit exactly as on tvOS.
+    void place(View t, int row, int col, int rows) {
+        GridLayout.LayoutParams lp = (GridLayout.LayoutParams) t.getLayoutParams();
+        lp.rowSpec = GridLayout.spec(row, rows);
+        lp.columnSpec = GridLayout.spec(col);
+        lp.leftMargin = col == 1 ? s.px(18) : 0;
+        if (rows > 1) lp.height = s.px(rows * TILE_H + (rows - 1) * 14);
+        t.setLayoutParams(lp);
+        t.setNextFocusLeftId(col == 0 ? t.getId() : View.NO_ID);
+        t.setNextFocusRightId(col == 1 ? t.getId() : View.NO_ID);
+    }
+
+    boolean ccRight, ccAfterBig;
+    static final int HUD_POWER = 14, HUD_AUDIO = 15;
+
+    // The Power Off square: the glyph large and centred, the name under it.
+    void bigTile(View t) {
+        ViewGroup g = (ViewGroup) t;
+        View icon = g.getChildAt(1), name = g.getChildAt(2);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(s.px(84), s.px(84), Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        ilp.topMargin = s.px(34);
+        icon.setLayoutParams(ilp);
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
+        nlp.bottomMargin = s.px(26);
+        name.setLayoutParams(nlp);
+        ((GlassView) g.getChildAt(0)).radiusTo(s.px(44));
+        ccAfterBig = false;
+    }
+
+    // A round button in the row under the tiles.
+    void circle(LinearLayout row, int kind, final Runnable action) {
+        final FrameLayout t = s.focusTile(46, 1.08f, true);
+        t.setId(View.generateViewId());
+        final GlassView glass = new GlassView(s, 46, 0x29FFFFFF).liquid();
+        t.addView(glass, new FrameLayout.LayoutParams(-1, -1));
+        t.addView(new HudIcon(s, kind), new FrameLayout.LayoutParams(s.px(38), s.px(38), Gravity.CENTER));
+        final View.OnFocusChangeListener look = t.getOnFocusChangeListener();
+        t.setOnFocusChangeListener((v, has) -> {
+            look.onFocusChange(v, has);
+            glass.animate().alpha(has ? 0f : 1f).setDuration(has ? 110 : 160).start();
+        });
+        t.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(92), s.px(92));
+        lp.rightMargin = row.getChildCount() < 3 ? s.px(30) : 0;
+        row.addView(t, lp);
+        if (row.getChildCount() == 1) t.setNextFocusLeftId(t.getId());
+    }
+
+    String wifiName() {
+        try {
+            android.net.wifi.WifiManager w = (android.net.wifi.WifiManager) s.ctx.getApplicationContext().getSystemService(android.content.Context.WIFI_SERVICE);
+            String n = w.getConnectionInfo().getSSID();
+            if (n == null || n.contains("unknown")) return null;
+            return n.replace("\"", "");
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     String deviceName() {
@@ -249,7 +322,8 @@ final class QuickMenu {
         lp.width = s.px(TILE_W);
         lp.height = s.px(TILE_H);
         lp.bottomMargin = s.px(14);
-        boolean right = ccGrid.getChildCount() % 2 == 1;
+        boolean right = ccRight || (ccGrid.getChildCount() % 2 == 1 && !ccAfterBig);
+        ccRight = false;
         if (right) lp.leftMargin = s.px(18);
         ccGrid.addView(t, lp);
         // Left and right stop at the sides; only Up leaves, back to the tabs.
