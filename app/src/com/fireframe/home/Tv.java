@@ -180,7 +180,7 @@ final class Tv {
         c.drawRect(0, 0, w, h, p);
     }
 
-    // A rounded card that shows one bitmap. Focused, it glows from the top and a band of light sweeps across it.
+    // A rounded card that shows one bitmap. Focused, it glows softly from the top (tvOS 26 has no sweeping shine).
     static final class Card extends View {
         final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         final Paint gloss = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -242,8 +242,12 @@ final class Tv {
                 c.drawRoundRect(rect, radius, radius, gloss);
             }
             if (sweepAt >= 0 && shine.getShader() != null) {
-                sm.setTranslate(-w * 0.6f + sweepAt * w * 1.8f, 0);
+                // The band runs on a slant, so it must travel from wholly before the card to wholly past it,
+                // corners included; it also fades in and out, so it never pops on or off.
+                float reach = w * 0.45f + h * h / (w * 0.45f);
+                sm.setTranslate(-reach + sweepAt * (reach + w + h * h / (w * 0.45f)), 0);
                 shine.getShader().setLocalMatrix(sm);
+                shine.setAlpha(Math.round(255 * (float) Math.sin(Math.PI * sweepAt)));
                 c.drawRoundRect(rect, radius, radius, shine);
             }
             float e = edge.getStrokeWidth() / 2;
@@ -269,9 +273,9 @@ final class Tv {
         void sweep() {
             if (sweepAnim != null) sweepAnim.cancel();
             sweepAnim = ValueAnimator.ofFloat(0f, 1f);
-            sweepAnim.setDuration(700);
+            sweepAnim.setDuration(900);
             sweepAnim.setStartDelay(80);
-            sweepAnim.setInterpolator(new DecelerateInterpolator(1.4f));
+            sweepAnim.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
             sweepAnim.addUpdateListener(a -> { sweepAt = (float) a.getAnimatedValue(); invalidate(); });
             sweepAnim.addListener(new android.animation.AnimatorListenerAdapter() {
                 @Override public void onAnimationEnd(android.animation.Animator a) { sweepAt = -1; invalidate(); }
@@ -282,6 +286,7 @@ final class Tv {
         void stopSweep() {
             if (sweepAnim != null) sweepAnim.cancel();
             sweepAt = -1;
+            invalidate();
         }
     }
 

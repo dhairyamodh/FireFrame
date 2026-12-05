@@ -105,7 +105,46 @@ final class Wallpapers {
 
     // The wallpapers to pick from, by the source chosen in the settings.
     List<String> choices() {
-        String src = s.prefs.getString("bg_source", "all");
+        return choices(s.prefs.getString("bg_source", "all"));
+    }
+
+    // A wallpaper's name as the picker shows it.
+    String name(String key) {
+        for (String[] w : WALLPAPERS) if (w[0].equals(key)) return w[1].split("  ·  ")[0];
+        if (key.equals(CUSTOM)) return L.t("Your photo");
+        if (key.startsWith(PHOTO)) {
+            String n = key.substring(PHOTO.length());
+            int dot = n.lastIndexOf('.');
+            return dot > 0 ? n.substring(0, dot) : n;
+        }
+        if (key.equals(DAILY + "wiki")) return L.t("Wikipedia picture of the day");
+        if (key.equals(DAILY + "nasa")) return L.t("NASA picture of the day");
+        return key;
+    }
+
+    // A small copy for the picker's grid, decoded at about the size it is shown.
+    Bitmap thumb(String key, int width) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            try (InputStream in = open(key)) { BitmapFactory.decodeStream(in, null, o); }
+            o.inSampleSize = 1;
+            while (o.outWidth / (o.inSampleSize * 2) >= width) o.inSampleSize *= 2;
+            o.inJustDecodeBounds = false;
+            try (InputStream in = open(key)) { return BitmapFactory.decodeStream(in, null, o); }
+        } catch (Exception | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    // Picks one wallpaper; if the chosen source would not include it, the source becomes "all".
+    void pick(String key) {
+        if (!choices().contains(key)) s.prefs.edit().putString("bg_source", "all").apply();
+        s.prefs.edit().putString("wallpaper", key).apply();
+        showWallpaper(key);
+    }
+
+    List<String> choices(String src) {
         List<String> c = new ArrayList<>();
         if (src.equals("all") || src.equals("photos")) {
             File f = customWallpaper();

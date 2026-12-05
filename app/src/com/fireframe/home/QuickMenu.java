@@ -211,13 +211,13 @@ final class QuickMenu {
             circles.setClipChildren(false);
             circle(circles, HUD_REMOTE, () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
             circle(circles, HUD_APPS, () -> { s.closeLayer(false); s.openDrawer(from); });
-            circle(circles, HUD_IMAGE, () -> s.wall.nextWallpaper());
+            circle(circles, HUD_IMAGE, () -> { s.closeLayer(false); s.picker.open(from); });
             circle(circles, HUD_PROFILE, () -> { s.closeLayer(false); s.settings.openAbout(from); });
             GridLayout.LayoutParams clp = new GridLayout.LayoutParams(GridLayout.spec(3), GridLayout.spec(0, 2));
             clp.topMargin = s.px(16);
             ccGrid.addView(circles, clp);
         } else {
-            cc(HUD_IMAGE, "Next Wallpaper", null, () -> s.wall.nextWallpaper());
+            cc(HUD_IMAGE, "Wallpaper", null, () -> { s.closeLayer(false); s.picker.open(from); });
             ccToggle(HUD_APPS, "dock_size", "Item Size");
             ccToggle(HUD_AUDIO, "sounds", "Sounds");
             ccToggle(HUD_TUNE, "glass", "Glass");

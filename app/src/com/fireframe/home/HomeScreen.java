@@ -120,6 +120,7 @@ public class HomeScreen extends FrameLayout {
     final SettingsPages settings = new SettingsPages(this);
     final Look look = new Look(this);
     final Wallpapers wall = new Wallpapers(this);
+    final WallpaperPicker picker = new WallpaperPicker(this);
     final MoveMode move = new MoveMode(this);
     final QuickMenu hud = new QuickMenu(this);
     final Folders folders = new Folders(this);
@@ -890,8 +891,6 @@ public class HomeScreen extends FrameLayout {
                     .setInterpolator(liftCurve).start();
             name.animate().alpha(na).translationY(ny).setDuration(has ? 240 : 120).setStartDelay(has ? 40 : 0).start();
             card.glowTo(has ? 1f : 0f);
-            if (has) card.sweep();
-            else card.stopSweep();
         });
         return t;
     }

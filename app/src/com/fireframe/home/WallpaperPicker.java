@@ -1,0 +1,156 @@
+package com.fireframe.home;
+
+import android.graphics.Bitmap;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.GridLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+// Choosing a wallpaper the way tvOS 26 chooses Aerials: the kinds in a list on the left, the pictures in a
+// grid on the right with their names under them, the one in use ticked. Focusing a kind shows only those.
+final class WallpaperPicker {
+    static final int THUMB_W = 380, THUMB_H = 214, COLS = 3, GAP = 40;
+
+    final HomeScreen s;
+    GridLayout grid;
+    String category = "";
+
+    WallpaperPicker(HomeScreen s) {
+        this.s = s;
+    }
+
+    void open(View anchor) {
+        FrameLayout layer = new FrameLayout(s.ctx);
+        layer.setClipChildren(false);
+        layer.addView(new GlassView(s, 0, 0x8C000000), new FrameLayout.LayoutParams(-1, -1));
+        TextView title = new TextView(s.ctx);
+        s.style(title, 57, s.display);
+        title.setAlpha(0.5f);
+        title.setGravity(Gravity.CENTER);
+        title.setText(L.t("Choose Wallpaper"));
+        layer.addView(title, s.at(0, 54, 1920, -2));
+
+        LinearLayout side = new LinearLayout(s.ctx);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setClipChildren(false);
+        View first = null;
+        for (final String[] cat : categories()) {
+            FrameLayout row = s.settings.row(L.t(cat[1]), String.valueOf(keys(cat[0]).size()));
+            final View.OnFocusChangeListener look = row.getOnFocusChangeListener();
+            row.setOnFocusChangeListener((v, has) -> {
+                look.onFocusChange(v, has);
+                if (has) fill(cat[0], true);
+            });
+            row.setOnClickListener(v -> {
+                if (grid.getChildCount() > 0) grid.getChildAt(0).requestFocus();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(460), s.px(66));
+            lp.bottomMargin = s.px(14);
+            side.addView(row, lp);
+            if (first == null) first = row;
+        }
+        layer.addView(side, s.at(90, 190, 460, -2));
+
+        ScrollView sv = new ScrollView(s.ctx);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        sv.setClipToPadding(false);
+        sv.setClipChildren(false);
+        sv.setPadding(0, s.px(10), 0, s.px(120));
+        grid = new GridLayout(s.ctx);
+        grid.setColumnCount(COLS);
+        grid.setClipChildren(false);
+        sv.addView(grid);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(s.px(COLS * THUMB_W + (COLS - 1) * GAP + 40), -1);
+        slp.leftMargin = s.px(620);
+        slp.topMargin = s.px(180);
+        layer.addView(sv, slp);
+
+        fill("all", false);
+        s.openLayer(layer, anchor, first);
+    }
+
+    // {key, name} of each kind that has at least one picture.
+    List<String[]> categories() {
+        List<String[]> c = new ArrayList<>();
+        c.add(new String[] {"all", "All Wallpapers"});
+        c.add(new String[] {"builtin", "Space"});
+        if (!keys("photos").isEmpty() && !keys("photos").equals(keys("builtin"))) c.add(new String[] {"photos", "Your Photos"});
+        for (String d : new String[] {"wiki", "nasa"}) {
+            if (Daily.usable(s.ctx, d)) c.add(new String[] {d, d.equals("wiki") ? "Wikipedia" : "NASA"});
+        }
+        return c;
+    }
+
+    List<String> keys(String cat) {
+        List<String> k = s.wall.choices(cat);
+        if (cat.equals("photos")) k.removeIf(x -> !x.startsWith(Wallpapers.PHOTO) && !x.equals(Wallpapers.CUSTOM));
+        return k;
+    }
+
+    void fill(String cat, boolean animate) {
+        if (cat.equals(category)) return;
+        category = cat;
+        grid.removeAllViews();
+        String now = s.wall.wallpaperKey();
+        int i = 0;
+        for (final String key : keys(cat)) {
+            View t = tile(key, key.equals(now), i);
+            if (animate) {
+                t.setAlpha(0f);
+                t.setTranslationY(s.px(14));
+                t.animate().alpha(1).translationY(0).setStartDelay(18L * i).setDuration(240).setInterpolator(s.liftCurve).start();
+            }
+            i++;
+        }
+    }
+
+    View tile(final String key, boolean current, int index) {
+        final FrameLayout t = new FrameLayout(s.ctx);
+        t.setFocusable(true);
+        t.setClickable(true);
+        t.setSoundEffectsEnabled(false);
+        t.setClipChildren(false);
+        final Tv.Card card = new Tv.Card(s.ctx, s.px(20));
+        card.setElevation(s.px(4));
+        t.addView(card, new FrameLayout.LayoutParams(s.px(THUMB_W), s.px(THUMB_H), Gravity.TOP));
+        final TextView name = new TextView(s.ctx);
+        s.style(name, 25, s.medium);
+        name.setAlpha(0.6f);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        name.setGravity(Gravity.CENTER_HORIZONTAL);
+        name.setText((current ? "✓  " : "") + s.wall.name(key));
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(s.px(THUMB_W), -2, Gravity.TOP);
+        nlp.topMargin = s.px(THUMB_H + 16);
+        t.addView(name, nlp);
+        t.setOnFocusChangeListener((v, has) -> {
+            if (has) Sounds.move(s.ctx);
+            card.animate().scaleX(has ? 1.1f : 1f).scaleY(has ? 1.1f : 1f).translationZ(has ? s.px(18) : 0)
+                    .setDuration(has ? 260 : 180).setInterpolator(has ? s.liftCurve : s.ease).start();
+            name.animate().alpha(has ? 1f : 0.6f).translationY(has ? s.px(12) : 0).setDuration(200).start();
+        });
+        t.setOnClickListener(v -> {
+            Sounds.select(s.ctx);
+            s.wall.pick(key);
+            s.closeLayer();
+        });
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+        lp.width = s.px(THUMB_W);
+        lp.height = s.px(THUMB_H + 70);
+        lp.rightMargin = index % COLS < COLS - 1 ? s.px(GAP) : 0;
+        lp.bottomMargin = s.px(30);
+        grid.addView(t, lp);
+        new Thread(() -> {
+            final Bitmap b = s.wall.thumb(key, THUMB_W);
+            if (b != null) s.post(() -> card.setBitmap(b));
+        }).start();
+        return t;
+    }
+}
