@@ -214,30 +214,36 @@ public class HomeScreen extends FrameLayout {
         dateLine.setVisibility(View.GONE);
         base.addView(dateLine, new FrameLayout.LayoutParams(-2, -2));
 
-        // Top right, as on Apple TV: a dark glass capsule with the time and round buttons. Focused, a button
-        // turns into a white circle. Control Center opens from it.
-        GlassView pill = new GlassView(this, 34, 0x73202024).liquid();
+        // Top right, as on tvOS 26: a small dark glass capsule with the time and the profile picture. The picture
+        // opens Control Center, which turns this into its row of tabs (see QuickMenu).
+        statusPill = new GlassView(this, 28, 0x59202024).liquid();
         LinearLayout pillRow = new LinearLayout(ctx);
+        statusRow = pillRow;
         pillRow.setGravity(Gravity.CENTER_VERTICAL);
-        pillRow.setPadding(px(26), 0, px(6), 0);
+        pillRow.setPadding(px(24), 0, px(6), 0);
         pillRow.setClipChildren(false);
         clock = new TextView(ctx);
-        style(clock, 29, medium);
+        style(clock, 28, medium);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-        tlp.rightMargin = px(14);
+        tlp.rightMargin = px(18);
         pillRow.addView(clock, tlp);
-        // The same buttons, in the same places, as Control Center's tabs: opening it only drops its panel below.
-        settingsBtn = pillButton(pillRow, avatar(), QuickMenu.TAB_SIZES[0], v -> hud.openControlCenter(v, 0));
-        gridBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_CONTROLS), QuickMenu.TAB_SIZES[1], v -> hud.openControlCenter(v, 1));
-        imageBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_IMAGE), QuickMenu.TAB_SIZES[2], v -> hud.openControlCenter(v, 2));
+        settingsBtn = pillButton(pillRow, avatar(), 44, v -> hud.openControlCenter(v, 1));
+        LinearLayout.LayoutParams alp = (LinearLayout.LayoutParams) settingsBtn.getLayoutParams();
+        alp.width = alp.height = px(48);
+        alp.leftMargin = alp.rightMargin = px(4);
+        // Kept for the code that still knows them, never shown: their controls are in Control Center now.
+        gridBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_CONTROLS), 30, v -> hud.openControlCenter(v, 1));
+        imageBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_IMAGE), 30, v -> hud.openControlCenter(v, 0));
         moonBtn = pillButton(pillRow, new HudIcon(this, QuickMenu.HUD_SLEEP), 30, v -> look.toggleNight());
-        moonBtn.setVisibility(View.GONE); // night mode lives in Control Center now
-        pill.addView(pillRow, new FrameLayout.LayoutParams(-2, -1));
-        pill.setClipChildren(false);
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-2, px(68), Gravity.TOP | Gravity.RIGHT);
-        plp.topMargin = px(43);
-        plp.rightMargin = px(43);
-        base.addView(pill, plp);
+        gridBtn.setVisibility(View.GONE);
+        imageBtn.setVisibility(View.GONE);
+        moonBtn.setVisibility(View.GONE);
+        statusPill.addView(pillRow, new FrameLayout.LayoutParams(-2, -1));
+        statusPill.setClipChildren(false);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(-2, px(56), Gravity.TOP | Gravity.RIGHT);
+        plp.topMargin = px(52);
+        plp.rightMargin = px(52);
+        base.addView(statusPill, plp);
         fixTopFocus();
 
         caption = new TextView(ctx);
@@ -262,7 +268,7 @@ public class HomeScreen extends FrameLayout {
         HorizontalScrollView scroller = new DockScroller(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroller.setPadding(px(14), px(15), px(14), px(15));
+        scroller.setPadding(px(24), px(12), px(14), px(13)); // first icon at x 90, as measured on tvOS 26
         scroller.setClipToPadding(false);
         dockRow = new LinearLayout(ctx);
         dockRow.setClipChildren(false); // focused tiles grow a little past the row
@@ -279,7 +285,7 @@ public class HomeScreen extends FrameLayout {
 
         peekRow = new LinearLayout(ctx);
         peekRow.setClipChildren(false);
-        base.addView(peekRow, at(60, 1042, -2, cardH(tileW())));
+        base.addView(peekRow, at(66, 1052, -2, cardH(tileW())));
 
         wall.showWallpaper(wall.wallpaperKey());
         buildDock();
@@ -360,6 +366,20 @@ public class HomeScreen extends FrameLayout {
     static long homeResetAt; // when the overlay last took a Home press
     boolean snap; // while set, a focus change shows at once instead of fading
     View nightScrim, moonBtn, imageBtn, gridBtn, settingsBtn;
+    GlassView statusPill;
+    View statusRow;
+
+    // Control Center takes over the capsule: its glass fades and its contents give way to Control Center's row.
+    void statusGlass(boolean on) {
+        statusRow.setAlpha(on ? 1f : 0f);
+        statusPill.animate().cancel();
+        if (snap || !isShown()) statusPill.setGlassAlpha(on ? 1f : 0f);
+        else {
+            android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(statusPill, "glassAlpha", statusPill.glassAlpha, on ? 1f : 0f);
+            a.setDuration(on ? 260 : 200);
+            a.start();
+        }
+    }
 
     // The overlay must not pass its focus on to the first button when it hides or shows: that button would be lit
     // for a moment and the focus would seem to jump from there to the dock. So focus is blocked until onShown
@@ -504,7 +524,7 @@ public class HomeScreen extends FrameLayout {
     // Dock size, in the 1920x1080 layout. Compact fits a seventh app on the dock.
     // tvOS: 6 icons a row on its 6-column grid (260 x 156 icons, 40 gaps, 80 margins), 5 with "Large" items (320 x 192).
     boolean compact() { return "large".equals(prefs.getString("dock_size", "normal")); }
-    int tileW() { return compact() ? 360 : 300; }
+    int tileW() { return compact() ? 360 : 298; } // tvOS 26: 250 x 150 icons, 48 apart (measured from a 1080p capture)
     int tileH() { return cardH(tileW()) + 52; } // the icon and its margins; the name hangs below it
 
     void saveDock() {
@@ -528,10 +548,10 @@ public class HomeScreen extends FrameLayout {
         for (String p : apps.keySet()) {
             if (dock.contains(p)) continue;
             if (n++ == 6) break; // a row of six, inside the margins like the dock
-            Tv.Card c = new Tv.Card(ctx, px(19));
+            Tv.Card c = new Tv.Card(ctx, px(24));
             c.setBitmap(Tv.art(this, p, px(cardW(tileW())), px(cardH(tileW()))));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(cardW(tileW())), px(cardH(tileW())));
-            lp.leftMargin = lp.rightMargin = px(20);
+            lp.leftMargin = lp.rightMargin = px(24);
             peekRow.addView(c, lp);
         }
     }
@@ -567,15 +587,15 @@ public class HomeScreen extends FrameLayout {
     // Where a dock for this many tiles sits, in the 1920x1080 layout: the full width, or with "Dynamic dock" on,
     // centred and only as wide as its tiles. The quick menu uses it too, so both docks are the same size.
     // High enough that a focused app's name, below the glass, clears the next row peeking at the bottom.
-    static final int DOCK_Y = 744;
+    static final int DOCK_Y = 785;
 
     int[] dockBox(int tiles) {
-        int h = tileH() + 30;
+        int h = cardH(tileW()) + 77; // 38 above and 39 below the icons
         if (dockFit()) {
             int w = Math.min(1826, Math.max(1, tiles) * tileW() + 28);
             return new int[] {(1920 - w) / 2, DOCK_Y, w, h};
         }
-        return new int[] {80 - 20 - 14, DOCK_Y, 1920 - 2 * (80 - 20 - 14), h}; // icons from the 80 px margin to the right one
+        return new int[] {42, DOCK_Y, 1826, h}; // tvOS 26's band: x 42-1868, y 785-1012
     }
 
     // The dock's place. A change of width glides smoothly, always around the centre.
@@ -697,11 +717,11 @@ public class HomeScreen extends FrameLayout {
     int dockLabelMode() { return look.labelsNever() ? 2 : look.labelsOnFocus() ? 1 : 0; }
     int gridLabelMode() { return "off".equals(prefs.getString("drawer_labels", "on")) ? 2 : 1; }
 
-    int cardW(int w) { return w - 40; } // a 40 gap between icons, as on tvOS's grid
+    int cardW(int w) { return w - 48; } // a 48 gap between icons, as on tvOS 26
     int cardH(int w) { return Math.round(cardW(w) * 0.6f); } // Apple TV's app icons are 5:3
 
     View tile(final String p, String label, int w, int h, final int where, final String folder) {
-        Tv.Card card = new Tv.Card(ctx, px(19));
+        Tv.Card card = new Tv.Card(ctx, px(24));
         card.setBitmap(Tv.art(this, p, px(cardW(w)), px(cardH(w))));
         FrameLayout t = where == DOCK ? cardTile(card, label, w, (h - cardH(w)) / 2, dockLabelMode())
                 : cardTile(card, label, w, gridLabelMode());
@@ -771,7 +791,7 @@ public class HomeScreen extends FrameLayout {
                 t.getLocationOnScreen(at);
                 Sounds.move(ctx, (at[0] + t.getWidth() / 2f) / screenW);
             }
-            float k = has ? 1.15f : 1f, z = has ? px(26) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
+            float k = has ? 1.2f : 1f, z = has ? px(26) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
             t.setTranslationZ(has ? px(2) : 0); // over its neighbours while it is bigger than its place
             card.animate().cancel();
             name.animate().cancel();
@@ -1358,6 +1378,7 @@ public class HomeScreen extends FrameLayout {
             else { base.setTranslationY(0); base.setAlpha(1); }
         }
         final boolean still = layer == hud.hudLayer; // Control Center: its tab row stays put as it fades
+        if (still) statusGlass(true);
         if (layer == hud.hudLayer) { // the quick menu was closed (Back, or Home): Amazon's menu under it goes too
             hud.hudLayer = null;
             if (ctx instanceof HomeService) HomeService.hudClosed(-1);

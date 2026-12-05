@@ -14,6 +14,8 @@ final class HudIcon extends View {
     final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     final RectF box = new RectF();
     Bitmap bmp;
+    android.graphics.drawable.Drawable sym; // a Material Symbols Rounded glyph (res/drawable/sym_*), the nearest free cousin of SF Symbols
+    int symColor = 0xFFFFFFFF;
     boolean filled;
 
     void setFilled(boolean f) {
@@ -25,6 +27,8 @@ final class HudIcon extends View {
 
     // Dark on a focused white button, white otherwise; the bitmap icons are white, so they are tinted too.
     void setTint(int color) {
+        symColor = color;
+        if (sym != null) sym.setTint(color);
         line.setColor(color);
         line.setColorFilter(color == 0xFFFFFFFF ? null
                 : new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
@@ -40,14 +44,27 @@ final class HudIcon extends View {
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeJoin(Paint.Join.ROUND);
         line.setColor(0xFFFFFFFF);
-        if (kind == QuickMenu.HUD_APPS) bmp = s.bitmap("ui/grid_view.png");
-        if (kind == QuickMenu.HUD_SETTINGS) bmp = s.bitmap("ui/settings.png");
-        if (kind == QuickMenu.HUD_IMAGE) bmp = s.bitmap("ui/image.png");
+        String name = kind == QuickMenu.HUD_APPS ? "apps" : kind == QuickMenu.HUD_SETTINGS ? "settings"
+                : kind == QuickMenu.HUD_IMAGE ? "wallpaper" : kind == QuickMenu.HUD_WIFI ? "wifi"
+                : kind == QuickMenu.HUD_SLEEP ? "dark_mode" : kind == QuickMenu.HUD_REMOTE ? "settings_remote"
+                : kind == QuickMenu.HUD_PROFILE ? "person" : null;
+        if (name != null) {
+            int id = s.ctx.getResources().getIdentifier("sym_" + name, "drawable", s.ctx.getPackageName());
+            if (id != 0) {
+                sym = s.ctx.getResources().getDrawable(id, null).mutate();
+                sym.setTint(symColor);
+            }
+        }
     }
 
     @Override
     protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
+        if (sym != null) {
+            sym.setBounds(0, 0, (int) w, (int) h);
+            sym.draw(c);
+            return;
+        }
         if (bmp != null) {
             box.set(w * 0.14f, h * 0.14f, w * 0.86f, h * 0.86f);
             c.drawBitmap(bmp, null, box, line);

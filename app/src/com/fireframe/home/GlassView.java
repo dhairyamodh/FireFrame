@@ -26,6 +26,13 @@ final class GlassView extends FrameLayout {
     final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     int sheenH;
 
+    float glassAlpha = 1f; // the glass alone, not what is on it: Control Center fades the capsule's glass away
+
+    public void setGlassAlpha(float a) {
+        glassAlpha = a;
+        invalidate();
+    }
+
     boolean light; // the dock: a light frost that keeps the photo behind it recognisable
     GlassView light() {
         light = true;
@@ -67,6 +74,13 @@ final class GlassView extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas c) {
+        if (glassAlpha <= 0f) return;
+        int saved = glassAlpha < 1f ? c.saveLayerAlpha(0, 0, getWidth(), getHeight(), Math.round(glassAlpha * 255)) : -1;
+        drawGlass(c);
+        if (saved >= 0) c.restoreToCount(saved);
+    }
+
+    void drawGlass(Canvas c) {
         rect.set(0, 0, getWidth(), getHeight());
         Bitmap bg = light && s.wall.frost != null ? s.wall.frost : s.wall.blur;
         if (bg != null) {

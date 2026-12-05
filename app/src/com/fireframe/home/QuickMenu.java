@@ -62,16 +62,16 @@ final class QuickMenu {
 
     static final int HEADER = -1; // an entry that is a section heading, not a tile
 
-    // Control Center, as on tvOS 17-26: the status capsule becomes a row of round tabs in the top right corner
-    // (clear glass; the focused one a white disc), and the focused tab's panel hangs below it in denser glass.
-    // It opens on General. The picture behind stays in view: only a light shade on the right.
-    static final String[] CC_TABS = {"Profile", "General", "Display"};
-    LinearLayout ccCol;
-    FrameLayout ccPanel;
+    // Control Center, as measured from a tvOS 26 capture. The capsule's glass fades away, the time slides left
+    // and round tabs fade in beside the profile picture, which stays where it was. Below, no panel: loose
+    // pill-shaped tiles of clear glass, white when focused.
+    static final String[] CC_TABS = {"Display", "General", "Profile"};
+    static final int TILE_W = 220, TILE_H = 88, TAB = 58;
+    GridLayout ccGrid;
+    final View[] ccTabDiscs = new View[3];
     int ccTab = -1;
     View ccFrom;
-
-    static final int[] TAB_SIZES = {46, 32, 34}; // the glyphs of the capsule's buttons and of the tabs: the same
+    TextView ccClock;
 
     void openControlCenter(final View from) { openControlCenter(from, 1); }
 
@@ -82,68 +82,87 @@ final class QuickMenu {
         nightIcons.clear();
         FrameLayout layer = new FrameLayout(s.ctx);
         View dim = new View(s.ctx);
-        dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x00000000, 0x14000000, 0x59000000}));
+        dim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[] {0x26000000, 0x40000000, 0x8C000000}));
         layer.addView(dim, new FrameLayout.LayoutParams(-1, -1));
 
-        // The tab row: an exact copy of the status capsule (see HomeScreen), drawn over it.
-        GlassView row = new GlassView(s, 34, 0x73202024).liquid();
+        // The row: laid out like the capsule (same padding, same right edge), so the picture lands on itself.
         LinearLayout tabs = new LinearLayout(s.ctx);
         tabs.setGravity(Gravity.CENTER_VERTICAL);
-        tabs.setPadding(s.px(26), 0, s.px(6), 0);
+        tabs.setPadding(s.px(24), 0, s.px(6), 0);
         tabs.setClipChildren(false);
-        TextView clock = new TextView(s.ctx);
-        s.style(clock, 29, s.medium);
-        clock.setText(s.clock.getText());
+        ccClock = new TextView(s.ctx);
+        s.style(ccClock, 28, s.medium);
+        ccClock.setText(s.clock.getText());
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-        clp.rightMargin = s.px(14);
-        tabs.addView(clock, clp);
+        clp.rightMargin = s.px(18);
+        tabs.addView(ccClock, clp);
         View start = null;
+        final List<View> fadeIn = new ArrayList<>();
         for (int i = 0; i < CC_TABS.length; i++) {
-            View content = i == 0 ? s.avatar() : new HudIcon(s, i == 1 ? HUD_CONTROLS : HUD_IMAGE);
-            View t = tab(tabs, content, TAB_SIZES[i], i);
+            View t = tab(tabs, i);
             if (i == startTab) start = t;
+            if (i < 2) fadeIn.add(t);
         }
-        row.addView(tabs, new FrameLayout.LayoutParams(-2, -1));
-        row.setClipChildren(false);
-        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(-2, s.px(68), Gravity.TOP | Gravity.RIGHT);
-        rlp.topMargin = s.px(43);
-        rlp.rightMargin = s.px(43);
-        layer.addView(row, rlp);
+        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(-2, s.px(56), Gravity.TOP | Gravity.RIGHT);
+        rlp.topMargin = s.px(52);
+        rlp.rightMargin = s.px(52);
+        layer.addView(tabs, rlp);
 
-        // The panel: 2 x 260 tiles, 16 apart, 28 padding: 600 wide.
-        ccPanel = new FrameLayout(s.ctx);
-        ccPanel.setClipChildren(false);
-        ccPanel.addView(new GlassView(s, 40, 0x6B1C1C1E).liquid(), new FrameLayout.LayoutParams(-1, -1));
-        ccCol = new LinearLayout(s.ctx);
-        ccCol.setOrientation(LinearLayout.VERTICAL);
-        ccCol.setPadding(s.px(28), s.px(22), s.px(28), s.px(16));
-        ccCol.setClipChildren(false);
-        ccCol.setClipToPadding(false); // a focused tile grows past the padding
-        ccPanel.addView(ccCol, new FrameLayout.LayoutParams(-1, -2));
-        android.animation.LayoutTransition lt = new android.animation.LayoutTransition();
-        lt.enableTransitionType(android.animation.LayoutTransition.CHANGING);
-        ccPanel.setLayoutTransition(lt);
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(s.px(600), -2, Gravity.TOP | Gravity.RIGHT);
-        plp.topMargin = s.px(43 + 68 + 18);
-        plp.rightMargin = s.px(43);
-        layer.addView(ccPanel, plp);
+        ccGrid = new GridLayout(s.ctx);
+        ccGrid.setColumnCount(2);
+        ccGrid.setClipChildren(false);
+        FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
+        glp.topMargin = s.px(133);
+        glp.rightMargin = s.px(66);
+        layer.addView(ccGrid, glp);
 
         hudLayer = layer;
         showTab(startTab, false);
+        s.statusGlass(false);
         s.openLayer(layer, from, start, false, false);
-        // The panel drops down out of the row.
-        ccPanel.setPivotX(s.px(600));
-        ccPanel.setPivotY(0);
-        ccPanel.setScaleX(0.94f);
-        ccPanel.setScaleY(0.6f);
-        ccPanel.setAlpha(0f);
-        ccPanel.animate().scaleX(1).scaleY(1).alpha(1).setDuration(300).setInterpolator(s.liftCurve).start();
+        // The morph: the time glides left as the tabs come in; the dim and the tiles fade up.
+        float shift = s.px(2 * (TAB + 6));
+        ccClock.setTranslationX(shift);
+        ccClock.animate().translationX(0).setDuration(320).setInterpolator(s.liftCurve).start();
+        for (View t : fadeIn) {
+            t.setAlpha(0f);
+            t.setScaleX(0.6f);
+            t.setScaleY(0.6f);
+            t.animate().alpha(1).scaleX(1).scaleY(1).setStartDelay(60).setDuration(260).setInterpolator(s.liftCurve).start();
+        }
+        dim.setAlpha(0f);
+        dim.animate().alpha(1).setDuration(260).start();
+        dropTiles();
     }
 
-    // A round tab: clear until focused, then a white disc with a dark glyph. Focusing it shows its panel.
-    View tab(LinearLayout row, View content, int size, final int index) {
-        final FrameLayout b = s.focusTile(28, 1.08f, true);
+    // The tiles fall into place one after another from under the tabs.
+    void dropTiles() {
+        for (int i = 0; i < ccGrid.getChildCount(); i++) {
+            View t = ccGrid.getChildAt(i);
+            t.setAlpha(0f);
+            t.setTranslationY(-s.px(18));
+            t.setScaleX(0.92f);
+            t.setScaleY(0.92f);
+            t.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setStartDelay(40 + 22 * i).setDuration(300)
+                    .setInterpolator(s.liftCurve).start();
+        }
+    }
+
+    // A round tab: a white disc when focused, a faint one while its tiles are showing.
+    View tab(LinearLayout row, final int index) {
+        final FrameLayout b = s.focusTile(TAB / 2, 1.08f, true);
         b.setId(View.generateViewId());
+        View disc = new View(s.ctx);
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(0x47FFFFFF);
+        disc.setBackground(d);
+        disc.setAlpha(0f);
+        ccTabDiscs[index] = disc;
+        b.addView(disc, new FrameLayout.LayoutParams(-1, -1));
+        boolean pic = index == 2;
+        View content = pic ? s.avatar() : new HudIcon(s, index == 1 ? HUD_CONTROLS : HUD_IMAGE);
+        int size = pic ? 44 : 30;
         b.addView(content, new FrameLayout.LayoutParams(s.px(size), s.px(size), Gravity.CENTER));
         final View.OnFocusChangeListener look = b.getOnFocusChangeListener();
         b.setOnFocusChangeListener((v, has) -> {
@@ -154,52 +173,40 @@ final class QuickMenu {
             View t = b.focusSearch(View.FOCUS_DOWN);
             if (t != null) t.requestFocus();
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(56), s.px(56));
-        lp.leftMargin = lp.rightMargin = s.px(3);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(pic ? 48 : TAB), s.px(pic ? 48 : TAB));
+        lp.leftMargin = lp.rightMargin = s.px(pic ? 4 : 3);
         row.addView(b, lp);
         return b;
     }
 
     void showTab(int i, boolean animate) {
-        if (i == ccTab || ccCol == null) return;
+        if (i == ccTab || ccGrid == null) return;
         ccTab = i;
+        for (int k = 0; k < ccTabDiscs.length; k++) if (ccTabDiscs[k] != null) ccTabDiscs[k].setAlpha(k == i && k != 2 ? 1f : 0f);
         nightIcons.clear();
-        ccCol.removeAllViews();
+        ccGrid.removeAllViews();
         final View from = ccFrom;
-        TextView title = new TextView(s.ctx);
-        s.style(title, 38, s.displayMedium); // Headline: 38 Medium
-        title.setText(L.t(i == 0 ? deviceName() : CC_TABS[i]));
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
-        tlp.bottomMargin = s.px(18);
-        ccCol.addView(title, tlp);
-        GridLayout grid = new GridLayout(s.ctx);
-        grid.setColumnCount(2);
-        grid.setClipChildren(false);
-        ccCol.addView(grid, new LinearLayout.LayoutParams(-2, -2));
-        if (i == 0) {
-            cc(grid, HUD_SETTINGS, "Settings", () -> { s.closeLayer(false); s.settings.openSettings(from); });
-            cc(grid, HUD_PROFILE, "About This TV", () -> { s.closeLayer(false); s.settings.openAbout(from); });
+        if (i == 2) {
+            cc(HUD_SETTINGS, "Settings", null, () -> { s.closeLayer(false); s.settings.openSettings(from); });
+            cc(HUD_PROFILE, "About", deviceName(), () -> { s.closeLayer(false); s.settings.openAbout(from); });
         } else if (i == 1) {
-            cc(grid, HUD_WIFI, "Wi-Fi", () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); });
-            cc(grid, HUD_SLEEP, "Night Mode", () -> {
+            cc(HUD_WIFI, "Wi-Fi", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); });
+            cc(HUD_SLEEP, "Night Mode", null, () -> {
                 if ("off".equals(s.prefs.getString("night", "off"))) s.prefs.edit().putString("night", "manual").apply();
                 s.look.toggleNight();
                 refreshNight();
             });
-            cc(grid, HUD_REMOTE, "Remotes and Devices", () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
-            cc(grid, HUD_APPS, "All Apps", () -> { s.closeLayer(false); s.openDrawer(from); });
-            cc(grid, HUD_SETTINGS, "Settings", () -> { s.closeLayer(false); s.settings.openSettings(from); });
-            cc(grid, HUD_CONTROLS, "Display and Sounds", () -> { s.closeLayer(false); s.settings.openSystem("sys_video", from); });
+            cc(HUD_REMOTE, "Remotes and Devices", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
+            cc(HUD_APPS, "All Apps", null, () -> { s.closeLayer(false); s.openDrawer(from); });
+            cc(HUD_CONTROLS, "Display and Sounds", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_video", from); });
+            cc(HUD_SETTINGS, "Settings", null, () -> { s.closeLayer(false); s.settings.openSettings(from); });
         } else {
-            cc(grid, HUD_IMAGE, "Next Wallpaper", () -> s.wall.nextWallpaper());
-            ccToggle(grid, HUD_APPS, "dock_size", "Item Size");
-            ccToggle(grid, HUD_CONTROLS, "sounds", "Sounds");
-            ccToggle(grid, HUD_IMAGE, "glass", "Glass");
+            cc(HUD_IMAGE, "Next Wallpaper", null, () -> s.wall.nextWallpaper());
+            ccToggle(HUD_APPS, "dock_size", "Item Size");
+            ccToggle(HUD_CONTROLS, "sounds", "Sounds");
+            ccToggle(HUD_IMAGE, "glass", "Glass");
         }
-        if (animate) {
-            ccCol.setAlpha(0f);
-            ccCol.animate().alpha(1).setDuration(160).start();
-        }
+        if (animate) dropTiles();
     }
 
     String deviceName() {
@@ -207,32 +214,59 @@ final class QuickMenu {
         return n == null || n.isEmpty() ? "Fire TV" : n;
     }
 
-    void cc(GridLayout grid, int kind, String label, Runnable action) {
-        View t = hudTile(kind, L.t(label), action);
-        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = s.px(264);
-        lp.height = s.px(96);
-        lp.bottomMargin = s.px(16);
-        boolean right = grid.getChildCount() % 2 == 1;
-        if (right) lp.leftMargin = s.px(16);
-        grid.addView(t, lp);
-        // Left and right stop at the panel's sides; only Up leaves it, back to the tabs.
+    // A Control Center tile: a pill of clear glass (the blurred picture behind it, a bright rim along the top),
+    // the glyph on the left, the name beside it. Focused, the glass gives way to solid white with dark ink.
+    View cc(int kind, String label, String sub, final Runnable action) {
+        final FrameLayout t = s.focusTile(TILE_H / 2, 1.06f, true);
         t.setId(View.generateViewId());
+        final GlassView glass = new GlassView(s, TILE_H / 2, 0x29FFFFFF).liquid();
+        t.addView(glass, new FrameLayout.LayoutParams(-1, -1));
+        HudIcon icon = new HudIcon(s, kind);
+        if (kind == HUD_SLEEP) {
+            icon.setFilled(s.look.nightActive());
+            nightIcons.add(icon);
+        }
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(s.px(34), s.px(34), Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        ilp.leftMargin = s.px(22);
+        t.addView(icon, ilp);
+        TextView name = new TextView(s.ctx);
+        s.style(name, 23, s.medium);
+        name.setMaxLines(2);
+        name.setLineSpacing(0, 0.92f);
+        name.setText(sub == null ? L.t(label) : L.t(label) + "\n" + sub);
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        nlp.leftMargin = s.px(70);
+        nlp.rightMargin = s.px(16);
+        t.addView(name, nlp);
+        final View.OnFocusChangeListener look = t.getOnFocusChangeListener();
+        t.setOnFocusChangeListener((v, has) -> {
+            look.onFocusChange(v, has);
+            glass.animate().alpha(has ? 0f : 1f).setDuration(has ? 110 : 160).start();
+        });
+        t.setOnClickListener(v -> action.run());
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+        lp.width = s.px(TILE_W);
+        lp.height = s.px(TILE_H);
+        lp.bottomMargin = s.px(14);
+        boolean right = ccGrid.getChildCount() % 2 == 1;
+        if (right) lp.leftMargin = s.px(18);
+        ccGrid.addView(t, lp);
+        // Left and right stop at the sides; only Up leaves, back to the tabs.
         if (right) t.setNextFocusRightId(t.getId());
         else t.setNextFocusLeftId(t.getId());
+        return t;
     }
 
     // A setting that flips in place; the tile's second line says what it is now.
-    void ccToggle(GridLayout grid, int kind, final String key, final String label) {
+    void ccToggle(int kind, final String key, final String label) {
         final SettingsPages.Setting st = SettingsPages.find(key);
         if (st == null) return;
         final View[] self = new View[1];
-        cc(grid, kind, label + "\n" + s.settings.settingValue(st), () -> {
+        self[0] = cc(kind, label, s.settings.settingValue(st), () -> {
             s.settings.cycle(st);
             TextView name = findText(self[0]);
             if (name != null) name.setText(L.t(label) + "\n" + s.settings.settingValue(st));
         });
-        self[0] = grid.getChildAt(grid.getChildCount() - 1);
     }
 
     static TextView findText(View v) {
