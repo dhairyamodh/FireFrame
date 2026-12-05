@@ -718,8 +718,15 @@ public class HomeScreen extends FrameLayout {
         zoomAnim.setDuration(Motion.OPEN_MS);
         zoomAnim.setInterpolator(Motion.OPEN);
         zoomAnim.addUpdateListener(an -> z.setProgress((float) an.getAnimatedValue()));
+        // The home screen isn't faded: fading a whole screen of glass costs a Fire TV Stick an extra full-screen
+        // pass on every frame, just while the app is starting. The window covers it anyway; once it does,
+        // the home screen stops being drawn at all.
+        zoomAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                if (zoom == z) base.setVisibility(View.INVISIBLE);
+            }
+        });
         zoomAnim.start();
-        base.animate().alpha(0f).setDuration(Motion.OPEN_MS).setInterpolator(Motion.OPEN).setUpdateListener(null).start();
         // Should the app never come up, don't leave the screen covered.
         postDelayed(() -> { if (zoom != null && System.currentTimeMillis() - zoomAt > 7000) zoomClose(); }, 7500);
     }
@@ -729,6 +736,7 @@ public class HomeScreen extends FrameLayout {
     void zoomClose() {
         if (zoom == null) return;
         if (zoomAnim != null) zoomAnim.end();
+        base.setVisibility(View.VISIBLE);
         final View z = zoom;
         z.animate().cancel();
         z.animate().alpha(0).setDuration(Motion.CLOSE_MS).setInterpolator(null).withEndAction(() -> root.removeView(z)).start();
@@ -742,6 +750,7 @@ public class HomeScreen extends FrameLayout {
 
     void zoomDone() {
         if (zoomAnim != null) zoomAnim.cancel();
+        base.setVisibility(View.VISIBLE);
         if (zoom != null) root.removeView(zoom);
         zoom = null;
         zoomFrom = null;
