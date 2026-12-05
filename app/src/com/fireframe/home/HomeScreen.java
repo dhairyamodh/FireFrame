@@ -1359,6 +1359,7 @@ public class HomeScreen extends FrameLayout {
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setClipToPadding(false);
         sv.setPadding(px(42 + 24), 0, px(66), px(120));
+        sv.setClipChildren(false); // the focused icon grows past the grid; clipped, its left edge showed as a straight line
         GridLayout grid = new GridLayout(ctx);
         grid.setClipChildren(false);
         grid.setColumnCount(tileW() == 298 ? 6 : 5);
