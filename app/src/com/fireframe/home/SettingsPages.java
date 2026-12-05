@@ -238,10 +238,10 @@ final class SettingsPages {
     }
 
     FrameLayout row(String labelText, String valueText) {
-        FrameLayout row = s.focusTile(18, 1.03f, true);
+        FrameLayout row = s.focusTile(16, 1.05f, true); // tvOS: a focused row turns white, rounds and grows a little
         TextView label = new TextView(s.ctx), value = new TextView(s.ctx);
-        s.style(label, 28, s.medium);
-        s.style(value, 28, s.medium);
+        s.style(label, 29, s.medium); // Body: 29 Medium
+        s.style(value, 29, s.medium);
         value.setAlpha(0.6f);
         label.setPadding(s.px(30), 0, 0, 0);
         value.setPadding(0, 0, s.px(30), 0);
@@ -253,8 +253,8 @@ final class SettingsPages {
     }
 
     LinearLayout.LayoutParams rowParams() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(900), s.px(76));
-        lp.bottomMargin = s.px(10);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(880), s.px(70));
+        lp.bottomMargin = s.px(6);
         return lp;
     }
 

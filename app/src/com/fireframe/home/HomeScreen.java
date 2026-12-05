@@ -220,7 +220,7 @@ public class HomeScreen extends FrameLayout {
         pillRow.setPadding(px(26), 0, px(6), 0);
         pillRow.setClipChildren(false);
         clock = new TextView(ctx);
-        style(clock, 27, medium);
+        style(clock, 29, medium);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
         tlp.rightMargin = px(14);
         pillRow.addView(clock, tlp);
