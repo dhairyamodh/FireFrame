@@ -18,7 +18,7 @@ final class Sounds {
 
     static final int RATE = 44100;
     static SoundPool pool;
-    static int move, select, back;
+    static int move, select, back, limit;
     static long lastMove;
 
     static boolean on(Context c) {
@@ -35,26 +35,41 @@ final class Sounds {
             move = pool.load(wav(dir, "nav_move", synth(38, 2300, 1900, 6.5, 0.26, 0.22)), 1);
             select = pool.load(wav(dir, "nav_select", synth(85, 1000, 640, 19, 0.42, 0.14)), 1);
             back = pool.load(wav(dir, "nav_back", synth(95, 640, 430, 23, 0.36, 0.1)), 1);
+            limit = pool.load(wav(dir, "nav_limit", synth(70, 330, 240, 16, 0.4, 0.05)), 1); // the dull "bonk" at the end of a row
         } catch (Exception e) {
             pool = null; // no sound is better than a crash
         }
     }
 
-    static void move(Context c) {
+    static void move(Context c) { move(c, 0.5f); }
+
+    // As on Apple TV, the tick comes from where the focus landed: panned left or right with the item.
+    static void move(Context c, float x) {
         long now = SystemClock.uptimeMillis();
-        if (now - lastMove < 45) return; // a held arrow: not a buzz
+        boolean fast = now - lastMove < 140; // held arrow: quieter, as tvOS does during fast movement
+        if (now - lastMove < 45) return; // ...but never a buzz
         lastMove = now;
-        play(c, move, 0.55f);
+        float v = fast ? 0.35f : 0.55f, pan = Math.max(0f, Math.min(1f, x));
+        play(c, move, v * Math.min(1f, 2f * (1f - pan)), v * Math.min(1f, 2f * pan));
+    }
+
+    static void limit(Context c) {
+        long now = SystemClock.uptimeMillis();
+        if (now - lastMove < 120) return;
+        lastMove = now;
+        play(c, limit, 0.6f);
     }
 
     static void select(Context c) { play(c, select, 0.7f); }
 
     static void back(Context c) { play(c, back, 0.6f); }
 
-    static void play(Context c, int id, float volume) {
+    static void play(Context c, int id, float volume) { play(c, id, volume, volume); }
+
+    static void play(Context c, int id, float left, float right) {
         if (!on(c)) return;
         init(c);
-        if (pool != null && id != 0) pool.play(id, volume, volume, 1, 0, 1f);
+        if (pool != null && id != 0) pool.play(id, left, right, 1, 0, 1f);
     }
 
     // A short tone that glides from f0 to f1 and dies away with time constant tau, with a breath of noise

@@ -55,7 +55,7 @@ final class Welcome {
                 new String[] {"off", "manual", "schedule"}, new String[] {"Off", "Manual", "Schedule"}),
         new Step("dock_size", "Dock size",
                 "Normal or compact app tiles. Compact shows more of the wallpaper. Default: Normal.",
-                new String[] {"normal", "compact"}, new String[] {"Normal", "Compact"}),
+                new String[] {"normal", "large"}, new String[] {"Default", "Large"}),
         new Step("labels", "App names",
                 "Shows the name under each app: always, only under the selected app, or never. Default: Always.",
                 new String[] {"always", "focus", "never"}, new String[] {"Always", "Only when selected", "Never"}),

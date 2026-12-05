@@ -257,7 +257,7 @@ public class HomeScreen extends FrameLayout {
         base.addView(moveHint, at(0, 1020, 1920, -2));
 
         // The dock: a frosted glass bar, its apps scrolling sideways inside it.
-        glass = new GlassView(this, 44, look.glassTint()).liquid();
+        glass = new GlassView(this, 70, look.glassTint()).liquid(); // tvOS 26's dock: ~70 px corners
         HorizontalScrollView scroller = new DockScroller(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -277,7 +277,7 @@ public class HomeScreen extends FrameLayout {
 
         peekRow = new LinearLayout(ctx);
         peekRow.setClipChildren(false);
-        base.addView(peekRow, at(61, 1046, -2, cardH(299)));
+        base.addView(peekRow, at(60, 1046, -2, cardH(tileW())));
 
         wall.showWallpaper(wall.wallpaperKey());
         buildDock();
@@ -429,6 +429,12 @@ public class HomeScreen extends FrameLayout {
                 }
             }
             if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER || e.getKeyCode() == KeyEvent.KEYCODE_ENTER) Sounds.select(ctx);
+            int k = e.getKeyCode();
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                boolean done = super.dispatchKeyEvent(e);
+                if (f != null && findFocus() == f) Sounds.limit(ctx); // the end of a row: a dull knock, as on tvOS
+                return done;
+            }
         }
         return super.dispatchKeyEvent(e);
     }
@@ -494,9 +500,10 @@ public class HomeScreen extends FrameLayout {
     }
 
     // Dock size, in the 1920x1080 layout. Compact fits a seventh app on the dock.
-    boolean compact() { return "compact".equals(prefs.getString("dock_size", "normal")); }
-    int tileW() { return compact() ? 260 : 299; } // a 251 x 151 icon and a 48 gap, as on Apple TV
-    int tileH() { return cardH(tileW()) + 49; } // the icon and its margins; the name hangs below it
+    // tvOS: 6 icons a row on its 6-column grid (260 x 156 icons, 40 gaps, 80 margins), 5 with "Large" items (320 x 192).
+    boolean compact() { return "large".equals(prefs.getString("dock_size", "normal")); }
+    int tileW() { return compact() ? 360 : 300; }
+    int tileH() { return cardH(tileW()) + 52; } // the icon and its margins; the name hangs below it
 
     void saveDock() {
         // Hidden apps aren't in the shown dock, but they keep a place in the saved one: shown again, they are back on the dock.
@@ -520,9 +527,9 @@ public class HomeScreen extends FrameLayout {
             if (dock.contains(p)) continue;
             if (n++ == 7) break;
             Tv.Card c = new Tv.Card(ctx, px(19));
-            c.setBitmap(Tv.art(this, p, px(cardW(299)), px(cardH(299))));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(cardW(299)), px(cardH(299)));
-            lp.leftMargin = lp.rightMargin = px(24);
+            c.setBitmap(Tv.art(this, p, px(cardW(tileW())), px(cardH(tileW()))));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(cardW(tileW())), px(cardH(tileW())));
+            lp.leftMargin = lp.rightMargin = px(20);
             peekRow.addView(c, lp);
         }
     }
@@ -563,7 +570,7 @@ public class HomeScreen extends FrameLayout {
             int w = Math.min(1826, Math.max(1, tiles) * tileW() + 28);
             return new int[] {(1920 - w) / 2, 784, w, h};
         }
-        return new int[] {47, 784, 1920 - 47 + 60, h}; // runs on past the right edge of the screen
+        return new int[] {80 - 20 - 14, 784, 1920 + 60, h}; // first icon at the 80 px margin; runs on past the right edge
     }
 
     // The dock's place. A change of width glides smoothly, always around the centre.
@@ -685,7 +692,7 @@ public class HomeScreen extends FrameLayout {
     int dockLabelMode() { return look.labelsNever() ? 2 : look.labelsOnFocus() ? 1 : 0; }
     int gridLabelMode() { return "off".equals(prefs.getString("drawer_labels", "on")) ? 2 : 1; }
 
-    int cardW(int w) { return w - 48; }
+    int cardW(int w) { return w - 40; } // a 40 gap between icons, as on tvOS's grid
     int cardH(int w) { return Math.round(cardW(w) * 0.6f); } // Apple TV's app icons are 5:3
 
     View tile(final String p, String label, int w, int h, final int where, final String folder) {
@@ -738,7 +745,7 @@ public class HomeScreen extends FrameLayout {
         clp.topMargin = px(top);
         t.addView(card, clp); // the first child: what wiggles in edit mode
         final TextView name = new TextView(ctx);
-        style(name, 26, semibold);
+        style(name, 25, medium); // tvOS Caption 1: 25 pt Medium
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setGravity(Gravity.CENTER);
@@ -754,8 +761,12 @@ public class HomeScreen extends FrameLayout {
         name.setAlpha(rest);
         t.setOnFocusChangeListener((v, has) -> {
             if (has && t.getParent() == dockRow) lastDock = dockRow.indexOfChild(t);
-            if (has && !snap && isShown()) Sounds.move(ctx);
-            float k = has ? 1.1f : 1f, z = has ? px(26) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
+            if (has && !snap && isShown()) {
+                int[] at = new int[2];
+                t.getLocationOnScreen(at);
+                Sounds.move(ctx, (at[0] + t.getWidth() / 2f) / screenW);
+            }
+            float k = has ? 1.15f : 1f, z = has ? px(26) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
             t.setTranslationZ(has ? px(2) : 0); // over its neighbours while it is bigger than its place
             card.animate().cancel();
             name.animate().cancel();
@@ -769,7 +780,8 @@ public class HomeScreen extends FrameLayout {
                 name.setTranslationY(ny);
                 return;
             }
-            card.animate().scaleX(k).scaleY(k).translationZ(z).setDuration(has ? 260 : 220)
+            // tvOS: focus-in is quick and prominent, focus-out slower and softer, the old item trailing behind.
+            card.animate().scaleX(k).scaleY(k).translationZ(z).setDuration(has ? 240 : 340)
                     .setInterpolator(liftCurve).start();
             name.animate().alpha(na).translationY(ny).setDuration(has ? 240 : 120).setStartDelay(has ? 40 : 0).start();
             card.glowTo(has ? 1f : 0f);

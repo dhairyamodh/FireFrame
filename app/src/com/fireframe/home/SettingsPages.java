@@ -69,7 +69,7 @@ final class SettingsPages {
 
     static final String[] SLIDE_VALUES = {"0", "1", "5", "15", "60"}; // minutes; 0 is off
     static final String[] OFF_ON = {"off", "on"}, OFF_ON_SHOWN = {"Off", "On"}, OFF_ON_SHOWN_REV = {"On", "Off"};
-    static final int[] GLASS_TINTS = {0x14FFFFFF, 0x2E000000, 0x5C000000}; // light, normal, dark: smoky glass over the wallpaper
+    static final int[] GLASS_TINTS = {0x26FFFFFF, 0x1AFFFFFF, 0x47000000}; // tvOS 26 dock: ~10% white over a light blur // light, normal, dark: smoky glass over the wallpaper
     static final String[] NIGHT_STRENGTHS = {"light", "medium", "strong"};
     static final float[] NIGHT_ALPHAS = {0.28f, 0.42f, 0.58f};
 
@@ -91,7 +91,7 @@ final class SettingsPages {
         new Setting("night_until", "Night until", "6", new String[] {"5", "6", "7", "8"}, new String[] {"5:00", "6:00", "7:00", "8:00"}),
     };
     static final Setting[] DOCK_SETTINGS = {
-        new Setting("dock_size", "Dock size", "normal", new String[] {"normal", "compact"}, new String[] {"Normal", "Compact"}),
+        new Setting("dock_size", "Onscreen item size", "normal", new String[] {"normal", "large"}, new String[] {"Default", "Large"}),
         new Setting("dock_fit", "Dynamic dock", "off", OFF_ON, OFF_ON_SHOWN),
         new Setting("labels", "Labels", "focus", new String[] {"always", "focus", "never"}, new String[] {"Always", "Only when selected", "Never"}),
         new Setting("drawer_labels", "App names in the drawer", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
