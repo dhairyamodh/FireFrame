@@ -67,6 +67,10 @@ final class SettingsPages {
         }
     }
 
+    // A grey CAPS heading over a group of rows, as tvOS 26 Settings has; not a row, never focused.
+    static final String HEADER = "\u00a7header";
+    static Setting header(String label) { return new Setting(HEADER, label, "", null, null); }
+
     static final String[] SLIDE_VALUES = {"0", "1", "5", "15", "60"}; // minutes; 0 is off
     static final String[] OFF_ON = {"off", "on"}, OFF_ON_SHOWN = {"Off", "On"}, OFF_ON_SHOWN_REV = {"On", "Off"};
     static final int[] GLASS_TINTS = {0x26FFFFFF, 0x1AFFFFFF, 0x47000000}; // tvOS 26 dock: ~10% white over a light blur // light, normal, dark: smoky glass over the wallpaper
@@ -75,6 +79,7 @@ final class SettingsPages {
 
     static final Setting[] WEATHER_SETTINGS = {
         new Setting("weather", "Weather", "off", OFF_ON, OFF_ON_SHOWN),
+        header("Location"),
         new Setting("weather_city", "Weather city", "", null, null),
         new Setting("temp", "Temperature", "auto", new String[] {"auto", "c", "f"}, new String[] {"Auto", "°C", "°F"}),
     };
@@ -86,8 +91,10 @@ final class SettingsPages {
     };
     static final Setting[] NIGHT_SETTINGS = {
         new Setting("night", "Night mode", "off", new String[] {"off", "manual", "schedule"}, new String[] {"Off", "Manual", "Schedule"}),
+        header("Appearance"),
         new Setting("night_strength", "Night strength", "medium", NIGHT_STRENGTHS, new String[] {"Light", "Medium", "Strong"}),
         new Setting("night_all", "Also in other apps (Beta)", "off", OFF_ON, OFF_ON_SHOWN),
+        header("Schedule"),
         new Setting("night_from", "Night from", "22", new String[] {"20", "21", "22", "23"}, new String[] {"20:00", "21:00", "22:00", "23:00"}),
         new Setting("night_until", "Night until", "6", new String[] {"5", "6", "7", "8"}, new String[] {"5:00", "6:00", "7:00", "8:00"}),
     };
@@ -96,6 +103,7 @@ final class SettingsPages {
         new Setting("dock_fit", "Dynamic dock", "off", OFF_ON, OFF_ON_SHOWN),
         new Setting("labels", "Labels", "never", new String[] {"always", "focus", "never"}, new String[] {"Always", "Only when selected", "Never"}),
         new Setting("drawer_labels", "App names in the drawer", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
+        header("Look"),
         new Setting("glass", "Glass", "normal", new String[] {"light", "normal", "dark"}, new String[] {"Light", "Normal", "Dark"}),
         new Setting("recent", "Recently used apps", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
         new Setting("hidden_apps_open", "Hidden apps", "", null, null), // not a value: OK opens the list (openSettingsPage)
@@ -107,14 +115,18 @@ final class SettingsPages {
     };
     // The launcher's own settings, one page down from the top, like an app's page in Apple TV's Settings.
     static final Setting[] HOME_SETTINGS = {
+        header("General"),
         new Setting("lang", "Language", "auto", new String[] {"auto", "en", "de"}, new String[] {"Auto", "English", "Deutsch"}),
+        header("Clock and Weather"),
         new Setting("clock", "Clock", "auto", new String[] {"auto", "12", "24"}, new String[] {"Auto", "12-hour", "24-hour"}),
         new Setting("clock_size", "Clock size", "normal", new String[] {"small", "normal", "large"}, new String[] {"Small", "Normal", "Large"}),
         new Setting("date", "Date", "on", OFF_ON, OFF_ON_SHOWN),
         new Setting("Weather", WEATHER_SETTINGS),
+        header("Appearance"),
         new Setting("Background", BACKGROUND_SETTINGS),
         new Setting("Night mode", NIGHT_SETTINGS),
         new Setting("Dock and apps", DOCK_SETTINGS),
+        header("System"),
         new Setting("amazon_block", "Block Amazon home screen", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
         new Setting("Updates", UPDATE_SETTINGS),
         new Setting("hud", "Quick menu (Beta)", QuickMenu.HUD_DEFAULT, new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
@@ -126,6 +138,7 @@ final class SettingsPages {
     static final Setting[] SETTINGS = {
         new Setting("sys_about", "About", "", null, null),
         new Setting("Home Screen", HOME_SETTINGS),
+        header("Fire TV"),
         new Setting("sys_network", "Network", "", null, null),
         new Setting("sys_video", "Video and Audio", "", null, null),
         new Setting("sys_remotes", "Remotes and Devices", "", null, null),
@@ -222,7 +235,7 @@ final class SettingsPages {
     FrameLayout pageLayer(String titleText) {
         FrameLayout layer = new FrameLayout(s.ctx);
         s.pages.add(layer);
-        layer.addView(new GlassView(s, 0, 0x73000000), new FrameLayout.LayoutParams(-1, -1));
+        layer.addView(new GlassView(s, 0, 0x9E0C0D12), new FrameLayout.LayoutParams(-1, -1)); // tvOS 26 Settings: a deep, faintly cool smoke over the blurred wallpaper
         TextView title = new TextView(s.ctx);
         s.style(title, 57, s.display); // Title 2, in the soft grey tvOS 26 uses for page titles
         title.setAlpha(0.5f);
@@ -397,7 +410,22 @@ final class SettingsPages {
         LinearLayout list = new LinearLayout(s.ctx);
         list.setOrientation(LinearLayout.VERTICAL);
         View first = null;
+        boolean firstHeader = true;
         for (final Setting st : rows) {
+            if (HEADER.equals(st.key)) {
+                final TextView h = new TextView(s.ctx);
+                s.style(h, 24, s.semibold);
+                h.setAlpha(0.45f);
+                h.setLetterSpacing(0.05f);
+                h.setPadding(s.px(30), 0, 0, 0);
+                redraw.add(() -> h.setText(L.t(st.label).toUpperCase(L.locale())));
+                LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-2, -2);
+                hlp.topMargin = s.px(firstHeader && first == null ? 0 : 26);
+                hlp.bottomMargin = s.px(12);
+                firstHeader = false;
+                list.addView(h, hlp);
+                continue;
+            }
             final FrameLayout row = row("", "");
             final TextView label = (TextView) row.getChildAt(1), value = (TextView) row.getChildAt(2); // 0 is the glass
             redraw.add(() -> {
