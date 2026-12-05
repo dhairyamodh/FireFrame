@@ -188,8 +188,8 @@ final class QuickMenu {
             cc(grid, HUD_CONTROLS, "Display and Sounds", () -> { s.closeLayer(false); s.settings.openSystem("sys_video", from); });
         } else {
             cc(grid, HUD_IMAGE, "Next Wallpaper", () -> s.wall.nextWallpaper());
-            ccToggle(grid, HUD_APPS, "dock_size", "Large Items");
-            ccToggle(grid, HUD_CONTROLS, "sounds", "Navigation Sounds");
+            ccToggle(grid, HUD_APPS, "dock_size", "Item Size");
+            ccToggle(grid, HUD_CONTROLS, "sounds", "Sounds");
             ccToggle(grid, HUD_IMAGE, "glass", "Glass");
         }
         if (animate) {
@@ -209,8 +209,13 @@ final class QuickMenu {
         lp.width = s.px(264);
         lp.height = s.px(96);
         lp.bottomMargin = s.px(16);
-        if (grid.getChildCount() % 2 == 1) lp.leftMargin = s.px(16);
+        boolean right = grid.getChildCount() % 2 == 1;
+        if (right) lp.leftMargin = s.px(16);
         grid.addView(t, lp);
+        // Left and right stop at the panel's sides; only Up leaves it, back to the tabs.
+        t.setId(View.generateViewId());
+        if (right) t.setNextFocusRightId(t.getId());
+        else t.setNextFocusLeftId(t.getId());
     }
 
     // A setting that flips in place; the tile's second line says what it is now.
