@@ -16,6 +16,10 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Updates from GitHub releases: see Updater. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Control Center shows the network name under Wi-Fi, as tvOS does -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Uninstall in the app menu: the standard Android dialog asks for the OK. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />

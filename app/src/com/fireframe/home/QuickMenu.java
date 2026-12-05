@@ -104,8 +104,9 @@ final class QuickMenu {
             if (i == startTab) start = t;
             if (i < 2) fadeIn.add(t);
         }
-        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(-2, s.px(56), Gravity.TOP | Gravity.RIGHT);
-        rlp.topMargin = s.px(52);
+        // Taller than the capsule (the tabs are 58 and grow on focus) but centred on the same line, y 80.
+        FrameLayout.LayoutParams rlp = new FrameLayout.LayoutParams(-2, s.px(88), Gravity.TOP | Gravity.RIGHT);
+        rlp.topMargin = s.px(36);
         rlp.rightMargin = s.px(52);
         layer.addView(tabs, rlp);
 
@@ -162,8 +163,8 @@ final class QuickMenu {
         ccTabDiscs[index] = disc;
         b.addView(disc, new FrameLayout.LayoutParams(-1, -1));
         boolean pic = index == 2;
-        View content = pic ? s.avatar() : new HudIcon(s, index == 1 ? HUD_CONTROLS : HUD_IMAGE);
-        int size = pic ? 44 : 30;
+        View content = pic ? s.avatar() : new HudIcon(s, index == 1 ? HUD_CONTROLS : HUD_DISPLAY);
+        int size = pic ? 44 : 32;
         b.addView(content, new FrameLayout.LayoutParams(s.px(size), s.px(size), Gravity.CENTER));
         final View.OnFocusChangeListener look = b.getOnFocusChangeListener();
         b.setOnFocusChangeListener((v, has) -> {
@@ -218,8 +219,8 @@ final class QuickMenu {
         } else {
             cc(HUD_IMAGE, "Next Wallpaper", null, () -> s.wall.nextWallpaper());
             ccToggle(HUD_APPS, "dock_size", "Item Size");
-            ccToggle(HUD_CONTROLS, "sounds", "Sounds");
-            ccToggle(HUD_IMAGE, "glass", "Glass");
+            ccToggle(HUD_AUDIO, "sounds", "Sounds");
+            ccToggle(HUD_TUNE, "glass", "Glass");
         }
         if (animate) dropTiles();
     }
@@ -237,7 +238,7 @@ final class QuickMenu {
     }
 
     boolean ccRight, ccAfterBig;
-    static final int HUD_POWER = 14, HUD_AUDIO = 15;
+    static final int HUD_POWER = 14, HUD_AUDIO = 15, HUD_DISPLAY = 16, HUD_TUNE = 17;
 
     // The Power Off square: the glyph large and centred, the name under it.
     void bigTile(View t) {
