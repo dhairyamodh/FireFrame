@@ -659,22 +659,30 @@ public class HomeScreen extends FrameLayout {
 
     void launch(final String p, String label) { launch(p, label, null); }
 
-    void launch(final String p, String label, Tv.Card from) {
+    void launch(final String p, final String label, Tv.Card from) {
         noteRecent(p);
         // The icon starts to grow the moment OK is pressed, whichever way the app is then opened.
         View f = findFocus();
         Tv.Card card = from != null ? from : f instanceof FrameLayout && ((FrameLayout) f).getChildCount() > 0
                 && ((FrameLayout) f).getChildAt(0) instanceof Tv.Card ? (Tv.Card) ((FrameLayout) f).getChildAt(0) : null;
-        if (card != null && card.bitmap != null && isShown()) zoomOpen(card);
-        // The Appstore's screens are Amazon's launcher on Fire OS 7: leave them alone until Home.
-        if (p.equals(HomeService.APPSTORE)) {
-            HomeService.pause(false);
-            startApp(p);
-            return;
-        }
-        // On the overlay, in the 5 seconds after Home, only Amazon's launcher can open apps right away.
-        if (ctx instanceof HomeService) ((HomeService) ctx).launchThroughAmazon(label, () -> startApp(p), 0);
-        else startApp(p);
+        boolean zoomed = card != null && card.bitmap != null && isShown();
+        if (zoomed) zoomOpen(card);
+        // Starting an app keeps a Fire TV Stick's CPU (and, on the overlay, this thread: it searches Amazon's
+        // screen for the app's tile) busy for a few hundred ms, which made the window stutter. So the window
+        // grows first and the app is started as it finishes, as on tvOS where the app appears in the window.
+        Runnable go = () -> {
+            // The Appstore's screens are Amazon's launcher on Fire OS 7: leave them alone until Home.
+            if (p.equals(HomeService.APPSTORE)) {
+                HomeService.pause(false);
+                startApp(p);
+                return;
+            }
+            // On the overlay, in the 5 seconds after Home, only Amazon's launcher can open apps right away.
+            if (ctx instanceof HomeService) ((HomeService) ctx).launchThroughAmazon(label, () -> startApp(p), 0);
+            else startApp(p);
+        };
+        if (zoomed) postDelayed(go, Motion.OPEN_MS - 50);
+        else go.run();
     }
 
     void startApp(String p) {
