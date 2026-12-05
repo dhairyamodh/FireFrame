@@ -1,7 +1,14 @@
 package com.fireframe.home;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Environment;
+import android.os.StatFs;
+import android.provider.Settings;
+import android.widget.ImageView;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -15,7 +22,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 // FireFrame's own settings: the settings pages, and the screens that type a city or a name.
@@ -82,7 +93,7 @@ final class SettingsPages {
     static final Setting[] DOCK_SETTINGS = {
         new Setting("dock_size", "Dock size", "normal", new String[] {"normal", "compact"}, new String[] {"Normal", "Compact"}),
         new Setting("dock_fit", "Dynamic dock", "off", OFF_ON, OFF_ON_SHOWN),
-        new Setting("labels", "Labels", "always", new String[] {"always", "focus", "never"}, new String[] {"Always", "Only when selected", "Never"}),
+        new Setting("labels", "Labels", "focus", new String[] {"always", "focus", "never"}, new String[] {"Always", "Only when selected", "Never"}),
         new Setting("drawer_labels", "App names in the drawer", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
         new Setting("glass", "Glass", "normal", new String[] {"light", "normal", "dark"}, new String[] {"Light", "Normal", "Dark"}),
         new Setting("recent", "Recently used apps", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
@@ -93,7 +104,8 @@ final class SettingsPages {
         new Setting("update_check", "Automatic update check", "daily", new String[] {"daily", "off"}, OFF_ON_SHOWN_REV),
         new Setting("update_install", "Install update", "", null, null), // shown only while a newer release is known (openSettingsPage)
     };
-    static final Setting[] SETTINGS = {
+    // The launcher's own settings, one page down from the top, like an app's page in Apple TV's Settings.
+    static final Setting[] HOME_SETTINGS = {
         new Setting("lang", "Language", "auto", new String[] {"auto", "en", "de"}, new String[] {"Auto", "English", "Deutsch"}),
         new Setting("clock", "Clock", "auto", new String[] {"auto", "12", "24"}, new String[] {"Auto", "12-hour", "24-hour"}),
         new Setting("clock_size", "Clock size", "normal", new String[] {"small", "normal", "large"}, new String[] {"Small", "Normal", "Large"}),
@@ -105,11 +117,161 @@ final class SettingsPages {
         new Setting("amazon_block", "Block Amazon home screen", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
         new Setting("Updates", UPDATE_SETTINGS),
         new Setting("hud", "Quick menu (Beta)", QuickMenu.HUD_DEFAULT, new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
+        new Setting("sounds", "Navigation sounds", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
         new Setting("welcome_open", "Setup guide", "", null, null), // not a value: OK opens the guide (Welcome)
     };
 
+    // The top of Settings, laid out like Apple TV's. "sys_" rows open Fire OS's own screens (or this app's About).
+    static final Setting[] SETTINGS = {
+        new Setting("sys_about", "About", "", null, null),
+        new Setting("Home Screen", HOME_SETTINGS),
+        new Setting("sys_network", "Network", "", null, null),
+        new Setting("sys_video", "Video and Audio", "", null, null),
+        new Setting("sys_remotes", "Remotes and Devices", "", null, null),
+        new Setting("sys_apps", "Apps", "", null, null),
+        new Setting("sys_device", "System", "", null, null),
+        new Setting("sys_all", "All Fire TV Settings", "", null, null),
+    };
+
+    static final String AMAZON_SETTINGS = "com.amazon.tv.settings.v2";
+
+    // Fire OS's own screen for a "sys_" row. The ones Amazon locks to its launcher open its main settings instead.
+    void openSystem(String key, View anchor) {
+        if ("sys_about".equals(key)) {
+            openAbout(anchor);
+            return;
+        }
+        String cls = null;
+        if ("sys_network".equals(key)) cls = ".tv.network.NetworkActivity";
+        else if ("sys_remotes".equals(key)) cls = ".tv.controllers_bluetooth_devices.ControllersAndBluetoothActivity";
+        else if ("sys_apps".equals(key)) cls = ".tv.applications.ApplicationsActivity";
+        else if ("sys_device".equals(key)) cls = ".tv.device.DeviceActivity";
+        HomeService.pause(true);
+        if (cls != null && s.start(new Intent().setClassName(AMAZON_SETTINGS, AMAZON_SETTINGS + cls))) return;
+        s.openTvSettings();
+    }
+
+    static String sysProp(String name) {
+        try {
+            Object v = Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, name);
+            return v == null ? "" : v.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    static String modelName() {
+        String m = Build.MODEL;
+        if ("AFTSSS".equals(m)) return "Fire TV Stick (3rd Gen)";
+        if ("AFTSS".equals(m)) return "Fire TV Stick Lite";
+        return m;
+    }
+
+    static String ipAddress() {
+        try {
+            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                    if (a instanceof Inet4Address && !a.isLoopbackAddress()) return a.getHostAddress();
+                }
+            }
+        } catch (Exception ignored) {
+            // no network
+        }
+        return L.t("Not connected");
+    }
+
+    static String gb(long bytes) {
+        return String.format(java.util.Locale.US, "%.1f GB", bytes / 1e9);
+    }
+
+    // About: what this TV is, in this app's own look.
+    void openAbout(View anchor) {
+        String name = Settings.Global.getString(s.ctx.getContentResolver(), "device_name");
+        StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+        ActivityManager.MemoryInfo mem = new ActivityManager.MemoryInfo();
+        ((ActivityManager) s.ctx.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(mem);
+        String os = sysProp("ro.build.version.name");
+        String[][] rows = {
+            {"Name", name == null || name.isEmpty() ? modelName() : name},
+            {"Model", modelName() + (modelName().equals(Build.MODEL) ? "" : "  ·  " + Build.MODEL)},
+            {"Software", os.isEmpty() ? Build.DISPLAY : os},
+            {"Android", Build.VERSION.RELEASE},
+            {"Resolution", s.screenW + " × " + s.screenH},
+            {"IP Address", ipAddress()},
+            {"Storage", String.format(L.t("%s free of %s"), gb(fs.getAvailableBytes()), gb(fs.getTotalBytes()))},
+            {"Memory", gb(mem.totalMem)},
+            {"Home Screen", currentVersion()},
+        };
+        FrameLayout layer = pageLayer(L.t("About"));
+        LinearLayout list = new LinearLayout(s.ctx);
+        list.setOrientation(LinearLayout.VERTICAL);
+        View first = null;
+        for (String[] r : rows) {
+            FrameLayout row = row(L.t(r[0]), r[1]);
+            list.addView(row, rowParams());
+            if (first == null) first = row;
+        }
+        addList(layer, list);
+        s.openLayer(layer, anchor, first);
+    }
+
+    // A page of Settings: dark glass, the title centred at the top, a large icon on the left, the list on the right.
+    FrameLayout pageLayer(String titleText) {
+        FrameLayout layer = new FrameLayout(s.ctx);
+        layer.addView(new GlassView(s, 0, 0xB8000000), new FrameLayout.LayoutParams(-1, -1));
+        TextView title = new TextView(s.ctx);
+        s.style(title, 44, s.semibold);
+        title.setGravity(Gravity.CENTER);
+        title.setText(titleText);
+        title.setTag("title");
+        layer.addView(title, s.at(0, 66, 1920, -2));
+        ImageView icon = new ImageView(s.ctx);
+        icon.setImageBitmap(s.bitmap("ui/settings.png"));
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setAlpha(0.92f);
+        layer.addView(icon, s.at(290, 340, 360, 360));
+        return layer;
+    }
+
+    FrameLayout row(String labelText, String valueText) {
+        FrameLayout row = s.focusTile(18, 1.03f, true);
+        TextView label = new TextView(s.ctx), value = new TextView(s.ctx);
+        s.style(label, 28, s.medium);
+        s.style(value, 28, s.medium);
+        value.setAlpha(0.6f);
+        label.setPadding(s.px(30), 0, 0, 0);
+        value.setPadding(0, 0, s.px(30), 0);
+        label.setText(labelText);
+        value.setText(valueText);
+        row.addView(label, new FrameLayout.LayoutParams(-2, -2, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+        row.addView(value, new FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        return row;
+    }
+
+    LinearLayout.LayoutParams rowParams() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(900), s.px(76));
+        lp.bottomMargin = s.px(10);
+        return lp;
+    }
+
+    void addList(FrameLayout layer, LinearLayout list) {
+        ScrollView sv = new ScrollView(s.ctx);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        sv.setClipToPadding(false);
+        sv.setClipChildren(false);
+        list.setClipChildren(false);
+        sv.setPadding(s.px(860), s.px(30), s.px(140), s.px(120));
+        sv.addView(list);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -1);
+        slp.topMargin = s.px(170);
+        layer.addView(sv, slp);
+    }
+
     String settingValue(Setting st) {
         if (st.sub != null) return "›";
+        if (st.key != null && st.key.startsWith("sys_")) return "sys_about".equals(st.key) ? modelName() : "›";
         if ("hidden_apps_open".equals(st.key)) {
             int n = s.hiddenMap().size();
             return n == 0 ? "›" : String.valueOf(n);
@@ -174,11 +336,8 @@ final class SettingsPages {
 
     // One page of settings: a list of rows. Some rows open a page of their own.
     void openSettingsPage(String titleText, final Setting[] rows, View anchor, boolean top) {
-        FrameLayout layer = new FrameLayout(s.ctx);
-        layer.addView(new GlassView(s, 0, 0xA6000000), new FrameLayout.LayoutParams(-1, -1));
-        final TextView title = new TextView(s.ctx);
-        s.style(title, 48, s.semibold);
-        layer.addView(title, s.at(140, 64, -2, -2));
+        FrameLayout layer = pageLayer("");
+        final TextView title = (TextView) layer.findViewWithTag("title");
 
         final List<Runnable> redraw = new ArrayList<>();
         final String titleKey = titleText;
@@ -187,15 +346,8 @@ final class SettingsPages {
         list.setOrientation(LinearLayout.VERTICAL);
         View first = null;
         for (final Setting st : rows) {
-            FrameLayout row = s.focusTile(24, 1.02f);
-            final TextView label = new TextView(s.ctx), value = new TextView(s.ctx);
-            s.style(label, 30, s.medium);
-            s.style(value, 30, s.medium);
-            value.setAlpha(0.75f);
-            label.setPadding(s.px(32), 0, 0, 0);
-            value.setPadding(0, 0, s.px(32), 0);
-            row.addView(label, new FrameLayout.LayoutParams(-2, -2, Gravity.LEFT | Gravity.CENTER_VERTICAL));
-            row.addView(value, new FrameLayout.LayoutParams(-2, -2, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+            final FrameLayout row = row("", "");
+            final TextView label = (TextView) row.getChildAt(0), value = (TextView) row.getChildAt(1);
             redraw.add(() -> {
                 label.setText(L.t(st.label));
                 value.setText(settingValue(st));
@@ -205,6 +357,8 @@ final class SettingsPages {
             row.setOnClickListener(v -> {
                 if (st.sub != null) {
                     openSettingsPage(st.label, st.sub, v, false);
+                } else if (st.key != null && st.key.startsWith("sys_")) {
+                    openSystem(st.key, v);
                 } else if ("hidden_apps_open".equals(st.key)) {
                     s.openHidden(v);
                 } else if ("welcome_open".equals(st.key)) {
@@ -234,9 +388,7 @@ final class SettingsPages {
                     for (Runnable r : pageRedraws) r.run();
                 }
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(1100), s.px(84));
-            lp.bottomMargin = s.px(8);
-            list.addView(row, lp);
+            list.addView(row, rowParams());
             if (first == null) first = row;
         }
         Runnable all = () -> { for (Runnable r : redraw) r.run(); };
@@ -244,15 +396,7 @@ final class SettingsPages {
         all.run();
         settingsRefresh = () -> { for (Runnable r : pageRedraws) r.run(); };
 
-        ScrollView sv = new ScrollView(s.ctx);
-        sv.setVerticalScrollBarEnabled(false);
-        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        sv.setClipToPadding(false);
-        sv.setPadding(s.px(140), s.px(20), s.px(140), s.px(80));
-        sv.addView(list);
-        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -1);
-        slp.topMargin = s.px(170);
-        layer.addView(sv, slp);
+        addList(layer, list);
         s.openLayer(layer, anchor, first);
     }
 

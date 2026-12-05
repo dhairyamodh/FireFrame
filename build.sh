@@ -34,5 +34,7 @@ else (cd out/dex && jar uf ../unsigned.apk classes.dex); fi
 KS=${KEYSTORE:-key.jks}; PASS=${KEYSTORE_PASS:-fireframe}
 [ -f "$KS" ] || keytool -genkeypair -keystore "$KS" -storepass "$PASS" -keypass "$PASS" -alias fireframe \
   -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=FireFrame" >/dev/null 2>&1
-"$BT/apksigner" sign --ks "$KS" --ks-pass "pass:$PASS" --out out/fireframe.apk out/aligned.apk
+KSTYPE=; case "$KS" in *.p12) KSTYPE="--ks-type PKCS12";; esac
+# shellcheck disable=SC2086
+"$BT/apksigner" sign --ks "$KS" $KSTYPE --ks-pass "pass:$PASS" --out out/fireframe.apk out/aligned.apk
 echo "Built out/fireframe.apk ($(du -k out/fireframe.apk | cut -f1) KB)"

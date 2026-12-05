@@ -23,6 +23,14 @@ final class HudIcon extends View {
         }
     }
 
+    // Dark on a focused white button, white otherwise; the bitmap icons are white, so they are tinted too.
+    void setTint(int color) {
+        line.setColor(color);
+        line.setColorFilter(color == 0xFFFFFFFF ? null
+                : new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
+        invalidate();
+    }
+
     HudIcon(HomeScreen s, int kind) {
         super(s.ctx);
         this.s = s;

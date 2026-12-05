@@ -18,8 +18,8 @@ final class Look {
 
     // ---- Night mode ----
 
-    boolean labelsOnFocus() { return "focus".equals(s.prefs.getString("labels", "always")); }
-    boolean labelsNever() { return "never".equals(s.prefs.getString("labels", "always")); }
+    boolean labelsOnFocus() { return "focus".equals(s.prefs.getString("labels", "focus")); }
+    boolean labelsNever() { return "never".equals(s.prefs.getString("labels", "focus")); }
 
     // The clock's size, and the date and weather line under it, which moves with it.
     void applyClockSize() {

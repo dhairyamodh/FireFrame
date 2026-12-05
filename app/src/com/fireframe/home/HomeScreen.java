@@ -160,6 +160,7 @@ public class HomeScreen extends FrameLayout {
     final BroadcastReceiver packagesChanged = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             appsChanged = true;
+            Tv.forgetAll();
             if (hasWindowFocus() && layers.isEmpty()) buildDock();
         }
     };
@@ -179,6 +180,7 @@ public class HomeScreen extends FrameLayout {
         s = screenW / 1920f; // laid out at 1920x1080, scaled to the real screen
         medium = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Medium.ttf");
         semibold = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-SemiBold.ttf");
+        Sounds.init(ctx);
 
         root = this;
         root.setBackgroundColor(0xFF000000);
@@ -225,7 +227,7 @@ public class HomeScreen extends FrameLayout {
             @Override public void onClick(View v) { openDrawer(v); }
         });
         settingsBtn = addIcon("settings", 1920 - 140 - 76, new View.OnClickListener() {
-            @Override public void onClick(View v) { openSettingsMenu(v); }
+            @Override public void onClick(View v) { settings.openSettings(v); } // straight into Settings, as on Apple TV
         });
         fixTopFocus();
 
@@ -258,6 +260,7 @@ public class HomeScreen extends FrameLayout {
         scroller.setClipChildren(false);
         scroller.addView(dockRow, new FrameLayout.LayoutParams(-2, -1));
         glass.addView(scroller, new FrameLayout.LayoutParams(-1, -1));
+        glass.setClipChildren(false);
         base.addView(glass, at(100, 910 - (tileH() + 30), 1720, tileH() + 30));
 
         wall.showWallpaper(wall.wallpaperKey());
@@ -367,7 +370,7 @@ public class HomeScreen extends FrameLayout {
         look.applyClockSize();
         tick.run();
         Updater.check(ctx, () -> showCaption(String.format(L.t("FireFrame %s is out. Update it from Settings, top right."), Updater.available(ctx))));
-        if (reset) while (!layers.isEmpty()) closeLayer();
+        if (reset) while (!layers.isEmpty()) closeLayer(false);
         if (!wall.wallpaperKey().equals(wall.shownWallpaper) || wall.seenPhotoVersion != Wallpapers.photoVersion) wall.showWallpaper(wall.wallpaperKey());
         if ((appsChanged || seenDockVersion != dockVersion || builtTileW != tileW()) && layers.isEmpty()) buildDock();
         if (!layers.isEmpty() || dockRow.getChildCount() == 0) return;
@@ -396,7 +399,27 @@ public class HomeScreen extends FrameLayout {
             if (e.getAction() == KeyEvent.ACTION_UP && !layers.isEmpty()) closeLayer();
             return true; // home screen: nothing behind it
         }
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+            View f = findFocus();
+            if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN && layers.isEmpty() && f != null && f.getParent() == dockRow) {
+                openDrawer(f);
+                return true;
+            }
+            if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP && drawerLayer != null && top() == drawerLayer && f != null) {
+                View next = f.focusSearch(View.FOCUS_UP);
+                if (next == null || !isInside(next, drawerLayer)) {
+                    closeLayer();
+                    return true;
+                }
+            }
+            if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER || e.getKeyCode() == KeyEvent.KEYCODE_ENTER) Sounds.select(ctx);
+        }
         return super.dispatchKeyEvent(e);
+    }
+
+    static boolean isInside(View v, View parent) {
+        for (Object p = v; p instanceof View; p = ((View) p).getParent()) if (p == parent) return true;
+        return false;
     }
 
     // The keys a move does not take come here, to the usual handling.
@@ -456,8 +479,8 @@ public class HomeScreen extends FrameLayout {
 
     // Dock size, in the 1920x1080 layout. Compact fits a seventh app on the dock.
     boolean compact() { return "compact".equals(prefs.getString("dock_size", "normal")); }
-    int tileW() { return compact() ? 240 : 288; }
-    int tileH() { return compact() ? 168 : 200; }
+    int tileW() { return compact() ? 270 : 320; }
+    int tileH() { return compact() ? 222 : 252; }
 
     void saveDock() {
         // Hidden apps aren't in the shown dock, but they keep a place in the saved one: shown again, they are back on the dock.
@@ -500,7 +523,7 @@ public class HomeScreen extends FrameLayout {
     // centred and only as wide as its tiles. The quick menu uses it too, so both docks are the same size.
     int[] dockBox(int tiles) {
         int h = tileH() + 30;
-        int w = dockFit() ? Math.min(1800, Math.max(1, tiles) * tileW() + 30) : 1720; // 1800 leaves room for six full tiles
+        int w = dockFit() ? Math.min(1800, Math.max(1, tiles) * tileW() + 30) : 1720; // 1800 leaves room for five full tiles
         return new int[] {(1920 - w) / 2, 910 - h, w, h};
     }
 
@@ -568,7 +591,14 @@ public class HomeScreen extends FrameLayout {
         Intent i = pm.getLeanbackLaunchIntentForPackage(p);
         if (i == null) i = pm.getLaunchIntentForPackage(p);
         try {
-            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            android.os.Bundle opts = null;
+            View f = findFocus();
+            if (ctx instanceof Activity && f instanceof FrameLayout && ((FrameLayout) f).getChildCount() > 0
+                    && ((FrameLayout) f).getChildAt(0) instanceof Tv.Card) {
+                View card = ((FrameLayout) f).getChildAt(0);
+                opts = android.app.ActivityOptions.makeScaleUpAnimation(card, 0, 0, card.getWidth(), card.getHeight()).toBundle();
+            }
+            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), opts);
         } catch (Exception e) {
             showCaption(L.t("Couldn't open that app"));
         }
@@ -576,46 +606,17 @@ public class HomeScreen extends FrameLayout {
 
     // ---- Tiles ----
 
+    // How a tile shows its name: 0 always, 1 only while focused (as on Apple TV), 2 never.
+    int dockLabelMode() { return look.labelsNever() ? 2 : look.labelsOnFocus() ? 1 : 0; }
+    int gridLabelMode() { return "off".equals(prefs.getString("drawer_labels", "on")) ? 2 : 1; }
+
+    int cardW(int w) { return w - 32; }
+    int cardH(int w) { return Math.round(cardW(w) * 9f / 16f); }
+
     View tile(final String p, String label, int w, int h, final int where, final String folder) {
-        FrameLayout t = focusTile(32, 1.04f);
-        LinearLayout col = new LinearLayout(ctx);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
-        ImageView icon = new ImageView(ctx);
-        String logo = LOGOS.get(p);
-        if (logo != null) {
-            icon.setImageBitmap(logo(logo));
-            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            col.addView(icon, new LinearLayout.LayoutParams(px(150), px(78)));
-        } else {
-            try { icon.setImageDrawable(pm.getApplicationIcon(p)); } catch (PackageManager.NameNotFoundException ignored) {}
-            icon.setColorFilter(grey());
-            icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            rounded(icon, 20);
-            col.addView(icon, new LinearLayout.LayoutParams(px(82), px(82)));
-        }
-        TextView name = new TextView(ctx);
-        style(name, 32, medium);
-        name.setSingleLine();
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        name.setText(label);
-        name.setGravity(Gravity.CENTER);
-        name.setMaxWidth(px(w - 36));
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.topMargin = px(22);
-        col.addView(name, nlp);
-        t.addView(col, new FrameLayout.LayoutParams(-1, -1));
-        if (where == DOCK) {
-            if (look.labelsOnFocus()) { // the name shows only while the tile is selected, and the icon fills the room
-                t.setTag(new Reveal(name, icon));
-            } else if (look.labelsNever()) {
-                name.setVisibility(View.GONE);
-                icon.setScaleX(HIDDEN_LABEL_SCALE);
-                icon.setScaleY(HIDDEN_LABEL_SCALE);
-            }
-        } else if ("off".equals(prefs.getString("drawer_labels", "on"))) {
-            name.setVisibility(View.GONE); // app drawer, folders and pickers
-        }
+        Tv.Card card = new Tv.Card(ctx, px(16));
+        card.setBitmap(Tv.art(this, p, px(cardW(w)), px(cardH(w))));
+        FrameLayout t = cardTile(card, label, w, where == DOCK ? dockLabelMode() : gridLabelMode());
 
         t.setOnClickListener(v -> {
             if (where == PICK) { // choosing apps for a folder: this one goes in
@@ -635,6 +636,63 @@ public class HomeScreen extends FrameLayout {
             if (e.getAction() == KeyEvent.ACTION_UP && where == DOCK) move.startMove(v); // Menu does what holding OK does
             else if (e.getAction() == KeyEvent.ACTION_UP && where != PICK) appMenu(v, p, where, folder);
             return true;
+        });
+        return t;
+    }
+
+    final android.view.animation.Interpolator liftCurve = new android.view.animation.OvershootInterpolator(0.9f);
+
+    // An Apple TV style tile: the card on top, its name underneath. Focused, the card lifts towards you
+    // with a soft shadow, glows and catches a band of light, and the name fades in below it.
+    FrameLayout cardTile(final Tv.Card card, String label, int w, final int labelMode) {
+        final FrameLayout t = new FrameLayout(ctx);
+        t.setFocusable(true);
+        t.setFocusableInTouchMode(true); // TVs have no touch; this just lets focus land after adb or a reboot
+        t.setClickable(true);
+        t.setSoundEffectsEnabled(false); // our own sounds instead, see Sounds
+        t.setClipChildren(false);
+        t.setClipToPadding(false);
+        int cw = cardW(w), ch = cardH(w);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(px(cw), px(ch), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        clp.topMargin = px(16);
+        t.addView(card, clp); // the first child: what wiggles in edit mode
+        final TextView name = new TextView(ctx);
+        style(name, 26, semibold);
+        name.setSingleLine();
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxWidth(px(cw + 24));
+        name.setText(label);
+        name.setShadowLayer(px(8), 0, px(1), 0x99000000);
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        nlp.topMargin = px(16 + ch + 20);
+        t.addView(name, nlp);
+        if (labelMode == 2) name.setVisibility(View.GONE);
+        final float rest = labelMode == 1 ? 0f : 0.7f;
+        name.setAlpha(rest);
+        t.setOnFocusChangeListener((v, has) -> {
+            if (has && t.getParent() == dockRow) lastDock = dockRow.indexOfChild(t);
+            if (has && !snap && isShown()) Sounds.move(ctx);
+            float k = has ? 1.14f : 1f, z = has ? px(30) : 0, ny = has ? px(12) : 0, na = has ? 1f : rest;
+            t.setTranslationZ(has ? px(2) : 0); // over its neighbours while it is bigger than its place
+            card.animate().cancel();
+            name.animate().cancel();
+            if (snap || !isShown()) { // out of sight, or put in place by onShown: no animation
+                card.setScaleX(k);
+                card.setScaleY(k);
+                card.setTranslationZ(z);
+                card.setGlow(has ? 1f : 0f);
+                card.stopSweep();
+                name.setAlpha(na);
+                name.setTranslationY(ny);
+                return;
+            }
+            card.animate().scaleX(k).scaleY(k).translationZ(z).setDuration(has ? 300 : 200)
+                    .setInterpolator(has ? liftCurve : ease).start();
+            name.animate().alpha(na).translationY(ny).setDuration(has ? 240 : 120).setStartDelay(has ? 40 : 0).start();
+            card.glowTo(has ? 1f : 0f);
+            if (has) card.sweep();
+            else card.stopSweep();
         });
         return t;
     }
@@ -712,19 +770,54 @@ public class HomeScreen extends FrameLayout {
 
     // A focusable tile: a soft glass pill fades in behind it and it lifts slightly when focused.
     FrameLayout focusTile(int radius, final float lift) {
+        return focusTile(radius, lift, false);
+    }
+
+    // Every text inside v in one colour: dark on a focused white row, white otherwise.
+    static void tintTexts(View v, int color) {
+        if (v instanceof TextView) ((TextView) v).setTextColor(color);
+        else if (v instanceof ImageView) ((ImageView) v).setColorFilter(color == 0xFFFFFFFF ? null
+                : new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
+        else if (v instanceof HudIcon) ((HudIcon) v).setTint(color);
+        else if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) tintTexts(((ViewGroup) v).getChildAt(i), color);
+    }
+
+    // invert: Apple TV's focus for rows and buttons, a solid white pill with dark text and icons.
+    FrameLayout focusTile(int radius, final float lift, final boolean invert) {
         final FrameLayout t = new FrameLayout(ctx);
         t.setFocusable(true);
         t.setFocusableInTouchMode(true); // TVs have no touch; this just lets focus land after adb or a reboot
         t.setClickable(true);
+        t.setSoundEffectsEnabled(false); // our own sounds instead, see Sounds
         // The pill is the tile's background, so it never changes the tile's size.
         final GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0x33FFFFFF);
+        pill.setColor(invert ? 0xFFF2F2F7 : 0x33FFFFFF);
         pill.setCornerRadius(px(radius));
         pill.setAlpha(0);
         t.setBackground(pill);
+        if (invert) t.setOutlineProvider(ViewOutlineProvider.BACKGROUND);
         final ObjectAnimator[] fading = new ObjectAnimator[1];
         t.setOnFocusChangeListener((v, has) -> {
             if (has && t.getParent() == dockRow) lastDock = dockRow.indexOfChild(t);
+            if (has && !snap && isShown()) Sounds.move(ctx);
+            if (invert) {
+                for (int i = 0; i < t.getChildCount(); i++) tintTexts(t.getChildAt(i), has ? 0xFF1C1C1E : 0xFFFFFFFF);
+                if (fading[0] != null) fading[0].cancel();
+                if (snap || !isShown()) {
+                    pill.setAlpha(has ? 255 : 0);
+                    t.setScaleX(has ? lift : 1);
+                    t.setScaleY(has ? lift : 1);
+                    t.setTranslationZ(has ? px(16) : 0);
+                    return;
+                }
+                ObjectAnimator f = ObjectAnimator.ofInt(pill, "alpha", pill.getAlpha(), has ? 255 : 0);
+                f.setDuration(has ? 110 : 90);
+                f.start();
+                fading[0] = f;
+                t.animate().scaleX(has ? lift : 1).scaleY(has ? lift : 1).translationZ(has ? px(16) : 0)
+                        .setDuration(has ? 260 : 160).setInterpolator(has ? liftCurve : ease).start();
+                return;
+            }
             // The old highlight fades out quickly and the new one comes in just after, so two neighbours
             // are never lit at the same time.
             if (fading[0] != null) fading[0].cancel(); // a delayed fade-in must not outlive a quick focus change
@@ -754,8 +847,15 @@ public class HomeScreen extends FrameLayout {
     }
 
     View addIconView(View content, int x, View.OnClickListener click) {
-        FrameLayout b = focusTile(38, 1.1f);
+        FrameLayout b = focusTile(38, 1.12f, true);
         b.setId(View.generateViewId());
+        // A round glass button, as on Apple TV; focused, it turns white with a dark icon.
+        View disc = new View(ctx);
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(0x2EFFFFFF);
+        disc.setBackground(d);
+        b.addView(disc, new FrameLayout.LayoutParams(-1, -1));
         b.addView(content, new FrameLayout.LayoutParams(px(40), px(40), Gravity.CENTER));
         b.setOnClickListener(click);
         base.addView(b, at(x, 56, 76, 76));
@@ -917,12 +1017,7 @@ public class HomeScreen extends FrameLayout {
         items.add(L.t("FireFrame settings"));
         actions.add(() -> settings.openSettings(anchor));
         items.add(L.t(amazon ? "Fire TV settings" : "TV settings"));
-        actions.add(() -> {
-            HomeService.pause(true);
-            // Amazon's own settings screen. Settings.ACTION_SETTINGS goes through Amazon's home screen on Fire OS 7 and 8.
-            if (!start(new Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.LEANBACK_SETTINGS")
-                    .setPackage(HomeService.AMAZON_HOME))) start(new Intent(Settings.ACTION_SETTINGS));
-        });
+        actions.add(this::openTvSettings);
         if (amazon) {
             items.add(L.t("Amazon home screen"));
             actions.add(() -> {
@@ -944,6 +1039,13 @@ public class HomeScreen extends FrameLayout {
         menu(anchor, items.toArray(new String[0]), which -> actions.get(which).run());
     }
 
+    // Amazon's own settings screen. Settings.ACTION_SETTINGS goes through Amazon's home screen on Fire OS 7 and 8.
+    void openTvSettings() {
+        HomeService.pause(true);
+        if (!start(new Intent(Intent.ACTION_MAIN).addCategory("android.intent.category.LEANBACK_SETTINGS")
+                .setPackage(HomeService.AMAZON_HOME))) start(new Intent(Settings.ACTION_SETTINGS));
+    }
+
     boolean start(Intent i) {
         try {
             ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -963,14 +1065,15 @@ public class HomeScreen extends FrameLayout {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xF0202024);
-        bg.setCornerRadius(px(30));
+        bg.setColor(0xEB26262A);
+        bg.setCornerRadius(px(34));
+        bg.setStroke(Math.max(1, px(1.5f)), 0x1FFFFFFF);
         box.setBackground(bg);
         box.setPadding(px(10), px(10), px(10), px(10));
         View first = null;
         for (int i = 0; i < items.length; i++) {
             final int which = i;
-            FrameLayout row = focusTile(22, 1f);
+            FrameLayout row = focusTile(20, 1.03f, true);
             TextView t = new TextView(ctx);
             style(t, 28, medium);
             t.setText(items[i]);
@@ -995,11 +1098,13 @@ public class HomeScreen extends FrameLayout {
         showGrid(L.t("Apps"), L.t("Hold OK or press Menu to add an app to Home"), installed(), DRAWER, null, anchor);
     }
 
+    static final int GRID_W = 320, GRID_H = 252, GRID_COLUMNS = 5;
+
     View gridTile(GridLayout grid, String p, String label, int where, String folder) {
-        View t = tile(p, label, 270, 196, where, folder);
+        View t = tile(p, label, GRID_W, GRID_H, where, folder);
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-        lp.width = px(270);
-        lp.height = px(196);
+        lp.width = px(GRID_W);
+        lp.height = px(GRID_H);
         lp.setMargins(px(5), px(5), px(5), px(5));
         grid.addView(t, lp);
         return t;
@@ -1012,15 +1117,15 @@ public class HomeScreen extends FrameLayout {
         h.setAlpha(0.6f);
         h.setText(text);
         h.setPadding(px(10), px(14), 0, px(4));
-        GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 6));
-        lp.width = px(1650);
+        GridLayout.LayoutParams lp = new GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, GRID_COLUMNS));
+        lp.width = px(GRID_COLUMNS * (GRID_W + 10));
         grid.addView(h, lp);
     }
 
     // A full screen grid of apps: the app drawer, or the inside of a folder.
-    void showGrid(String titleText, String hintText, Map<String, String> apps, int where, String folder, View anchor) {
+    ViewGroup showGrid(String titleText, String hintText, Map<String, String> apps, int where, String folder, View anchor) {
         FrameLayout layer = new FrameLayout(ctx);
-        layer.addView(new GlassView(this, 0, 0xA6000000), new FrameLayout.LayoutParams(-1, -1));
+        layer.addView(new GlassView(this, 0, 0x8C000000), new FrameLayout.LayoutParams(-1, -1));
         TextView title = new TextView(ctx);
         style(title, 48, semibold);
         title.setText(titleText);
@@ -1035,10 +1140,10 @@ public class HomeScreen extends FrameLayout {
         sv.setVerticalScrollBarEnabled(false);
         sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
         sv.setClipToPadding(false);
-        sv.setPadding(px(110), px(20), px(110), px(80));
+        sv.setPadding(px(125), px(20), px(125), px(80));
         GridLayout grid = new GridLayout(ctx);
         grid.setClipChildren(false);
-        grid.setColumnCount(6);
+        grid.setColumnCount(GRID_COLUMNS);
         View first = null;
         List<String> recent = new ArrayList<>();
         if (where == DRAWER && "on".equals(prefs.getString("recent", "on"))) {
@@ -1058,8 +1163,8 @@ public class HomeScreen extends FrameLayout {
             View add = plusTile();
             add.setOnClickListener(v -> folders.openPicker(folder, v));
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = px(270);
-            lp.height = px(196);
+            lp.width = px(GRID_W);
+            lp.height = px(GRID_H);
             lp.setMargins(px(5), px(5), px(5), px(5));
             grid.addView(add, lp);
             if (first == null) first = add;
@@ -1068,11 +1173,22 @@ public class HomeScreen extends FrameLayout {
         FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -1);
         slp.topMargin = px(190);
         layer.addView(sv, slp);
-        openLayer(layer, anchor, first);
+        if (where == DRAWER) drawerLayer = layer;
+        openLayer(layer, anchor, first, where == DRAWER);
+        return layer;
     }
 
     // Layers stack over the home screen; only the top one can take focus.
     void openLayer(ViewGroup layer, View returnFocus, View focus) {
+        openLayer(layer, returnFocus, focus, false);
+    }
+
+    ViewGroup drawerLayer; // the app grid, when it is open: Up from its top row slides it away again
+    final DecelerateInterpolator glide = new DecelerateInterpolator(2.4f);
+
+    // slide: the app grid rises from below, the way Apple TV scrolls from the top row into all the apps.
+    // Everything else zooms in softly from a little larger, as Apple TV's screens do.
+    void openLayer(ViewGroup layer, View returnFocus, View focus, boolean slide) {
         layer.setTag(returnFocus);
         layer.setClickable(true);
         top().setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
@@ -1080,18 +1196,47 @@ public class HomeScreen extends FrameLayout {
         root.addView(layer, new FrameLayout.LayoutParams(-1, -1));
         nightScrim.bringToFront();
         layer.setAlpha(0);
-        layer.animate().alpha(1).setDuration(140).start();
+        layer.setLayerType(View.LAYER_TYPE_HARDWARE, null); // one texture while it moves: smooth on a Fire TV Stick
+        if (slide) {
+            layer.setTranslationY(px(160));
+            base.animate().translationY(-px(120)).alpha(0.3f).setDuration(360).setInterpolator(glide).start();
+        } else {
+            layer.setScaleX(1.04f);
+            layer.setScaleY(1.04f);
+        }
+        layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? 360 : 260).setInterpolator(glide)
+                .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         if (focus != null) focus.requestFocus();
     }
 
     void closeLayer() {
+        closeLayer(isShown());
+    }
+
+    void closeLayer(boolean animate) {
         stopWiggle();
-        ViewGroup layer = layers.remove(layers.size() - 1);
+        final ViewGroup layer = layers.remove(layers.size() - 1);
+        boolean slide = layer == drawerLayer;
+        if (slide) {
+            drawerLayer = null;
+            base.animate().cancel();
+            if (animate) base.animate().translationY(0).alpha(1).setDuration(320).setInterpolator(glide).start();
+            else { base.setTranslationY(0); base.setAlpha(1); }
+        }
         if (layer == hud.hudLayer) { // the quick menu was closed (Back, or Home): Amazon's menu under it goes too
             hud.hudLayer = null;
             if (ctx instanceof HomeService) HomeService.hudClosed(-1);
         }
-        root.removeView(layer);
+        layer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS); // it is on its way out
+        if (animate) {
+            Sounds.back(ctx);
+            layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            layer.animate().cancel();
+            layer.animate().alpha(0).translationY(slide ? px(160) : 0).scaleX(slide ? 1 : 1.03f).scaleY(slide ? 1 : 1.03f)
+                    .setDuration(slide ? 280 : 180).setInterpolator(glide).withEndAction(() -> root.removeView(layer)).start();
+        } else {
+            root.removeView(layer);
+        }
         top().setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         View back = (View) layer.getTag();
         if (back != null && back.isAttachedToWindow()) back.requestFocus();

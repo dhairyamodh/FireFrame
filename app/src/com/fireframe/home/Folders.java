@@ -27,62 +27,15 @@ final class Folders {
 
     // A folder on the dock: a rounded square with the first four apps in it, and the folder's name.
     View folderTile(final String token, int w, int h) {
-        FrameLayout t = s.focusTile(32, 1.04f);
-        LinearLayout col = new LinearLayout(s.ctx);
-        col.setOrientation(LinearLayout.VERTICAL);
-        col.setGravity(Gravity.CENTER);
-        FrameLayout box = new FrameLayout(s.ctx);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0x33FFFFFF);
-        bg.setCornerRadius(s.px(20));
-        box.setBackground(bg);
-        // The first four apps, as small as the grid needs: a lone app gets the whole box.
+        // The first four apps, on a frosted card, as Apple TV shows a folder.
         List<String> shownApps = new ArrayList<>();
         for (String p : folderMembers(token)) {
             if (shownApps.size() == 4) break;
             if (s.isInstalled(p)) shownApps.add(p);
         }
-        int mini = shownApps.size() <= 1 ? 52 : 30;
-        GridLayout minis = new GridLayout(s.ctx);
-        minis.setColumnCount(shownApps.size() <= 1 ? 1 : 2);
-        for (String p : shownApps) {
-            ImageView icon = new ImageView(s.ctx);
-            String logo = HomeScreen.LOGOS.get(p);
-            if (logo != null) {
-                icon.setImageBitmap(s.logo(logo));
-                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            } else {
-                try { icon.setImageDrawable(s.pm.getApplicationIcon(p)); } catch (PackageManager.NameNotFoundException e) { continue; }
-                icon.setColorFilter(s.grey());
-                icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                s.rounded(icon, 8);
-            }
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = s.px(mini);
-            lp.height = s.px(mini);
-            lp.setMargins(s.px(4), s.px(4), s.px(4), s.px(4));
-            minis.addView(icon, lp);
-        }
-        box.addView(minis, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        col.addView(box, new LinearLayout.LayoutParams(s.px(82), s.px(82)));
-        TextView name = new TextView(s.ctx);
-        s.style(name, 32, s.medium);
-        name.setSingleLine();
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        name.setText(folderName(token));
-        name.setGravity(Gravity.CENTER);
-        name.setMaxWidth(s.px(w - 36));
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
-        nlp.topMargin = s.px(22);
-        col.addView(name, nlp);
-        t.addView(col, new FrameLayout.LayoutParams(-1, -1));
-        if (s.look.labelsOnFocus()) {
-            t.setTag(s.new Reveal(name, box));
-        } else if (s.look.labelsNever()) {
-            name.setVisibility(View.GONE);
-            box.setScaleX(HomeScreen.HIDDEN_LABEL_SCALE);
-            box.setScaleY(HomeScreen.HIDDEN_LABEL_SCALE);
-        }
+        Tv.Card card = new Tv.Card(s.ctx, s.px(16));
+        card.setBitmap(Tv.folderArt(s, shownApps, s.px(s.cardW(w)), s.px(s.cardH(w))));
+        FrameLayout t = s.cardTile(card, folderName(token), w, s.dockLabelMode());
         t.setOnClickListener(v -> openFolder(token, v));
         t.setOnLongClickListener(v -> { s.move.startMove(v); return true; });
         t.setOnKeyListener((v, k, e) -> {
