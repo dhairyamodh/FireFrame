@@ -140,11 +140,12 @@ final class QuickMenu {
         ccGrid.setScaleX(0.55f);
         ccGrid.setScaleY(0.55f);
         ccGrid.setAlpha(0f);
-        // The glass works out which part of the picture is behind it when it draws, so it is redrawn on every
-        // frame of the move: drawn once, it would keep the wrong part (another colour) and jump when redrawn.
+        // The tiles' glass is anchored to where the tiles end up, so it is right from the first frame and the
+        // grid can grow as a single texture.
         final View grid = ccGrid;
+        grid.setLayerType(View.LAYER_TYPE_HARDWARE, null); // one texture, scaled: smooth on a Fire TV Stick
         ccGrid.animate().scaleX(1).scaleY(1).setDuration(Motion.CC_OPEN_MS).setInterpolator(Motion.CC_OPEN)
-                .setUpdateListener(an -> s.wall.invalidateGlass(grid)).start();
+                .withEndAction(() -> grid.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         ccGrid.animate().alpha(1).setDuration(130).start();
     }
 
@@ -155,8 +156,9 @@ final class QuickMenu {
             t.setAlpha(0f);
             t.setTranslationX(dir * s.px(29));
             final View tile = t;
+            tile.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             t.animate().alpha(1).translationX(0).setStartDelay(0).setDuration(Motion.CC_TAB_MS).setInterpolator(Motion.DECEL)
-                    .setUpdateListener(an -> s.wall.invalidateGlass(tile)).start();
+                    .withEndAction(() -> tile.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         }
     }
 
@@ -281,7 +283,7 @@ final class QuickMenu {
     void circle(LinearLayout row, int kind, final Runnable action) {
         final FrameLayout t = s.focusTile(46, 1.08f, true);
         t.setId(View.generateViewId());
-        final GlassView glass = new GlassView(s, 46, s.look.glassTint()).liquid().light();
+        final GlassView glass = new GlassView(s, 46, s.look.glassTint()).liquid().light().anchored();
         t.addView(glass, new FrameLayout.LayoutParams(-1, -1));
         t.addView(new HudIcon(s, kind), new FrameLayout.LayoutParams(s.px(38), s.px(38), Gravity.CENTER));
         final View.OnFocusChangeListener look = t.getOnFocusChangeListener();
@@ -317,7 +319,7 @@ final class QuickMenu {
     View cc(int kind, String label, String sub, final Runnable action) {
         final FrameLayout t = s.focusTile(TILE_H / 2, 1.06f, true);
         t.setId(View.generateViewId());
-        final GlassView glass = new GlassView(s, TILE_H / 2, s.look.glassTint()).liquid().light();
+        final GlassView glass = new GlassView(s, TILE_H / 2, s.look.glassTint()).liquid().light().anchored();
         t.addView(glass, new FrameLayout.LayoutParams(-1, -1));
         HudIcon icon = new HudIcon(s, kind);
         if (kind == HUD_WIFI && sub != null) icon.setBaseColor(0xFF0091FF); // connected: tvOS blue

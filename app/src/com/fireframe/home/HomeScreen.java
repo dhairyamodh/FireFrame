@@ -690,32 +690,29 @@ public class HomeScreen extends FrameLayout {
     }
 
     // ---- App open and close, as on tvOS: the icon grows to fill the screen; coming back, it shrinks home ----
-    Tv.Card zoom; // the icon, full screen, while an app opens or closes
+    AppZoom zoom; // the window growing out of the icon while an app opens
     View zoomFrom; // the dock or grid icon it came from
     long zoomAt;
-    static final int ZOOM_OPEN_MS = 380, ZOOM_CLOSE_MS = 340;
+    android.animation.ValueAnimator zoomAnim;
 
     void zoomOpen(Tv.Card from) {
         zoomDone();
         zoomFrom = from;
         zoomAt = System.currentTimeMillis();
-        zoom = new Tv.Card(ctx, px(24));
-        zoom.setBitmap(from.bitmap);
         int[] at = new int[2], me = new int[2];
         from.getLocationOnScreen(at);
         getLocationOnScreen(me);
         float w = from.getWidth() * from.getScaleX(), h = from.getHeight() * from.getScaleY();
         float x = at[0] - me[0], y = at[1] - me[1];
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(w), Math.round(h));
-        lp.leftMargin = Math.round(x);
-        lp.topMargin = Math.round(y);
-        root.addView(zoom, lp);
-        zoom.setPivotX(0);
-        zoom.setPivotY(0);
-        zoom.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-        // tvOS 26 (measured): ~550 ms, no bounce, the home screen going soft behind it.
-        zoom.animate().translationX(-x).translationY(-y).scaleX(screenW / w).scaleY(screenH / h)
-                .setDuration(Motion.OPEN_MS).setInterpolator(Motion.OPEN).start();
+        zoom = new AppZoom(ctx, from.bitmap, new android.graphics.RectF(x, y, x + w, y + h), px(24) * from.getScaleX());
+        root.addView(zoom, new FrameLayout.LayoutParams(-1, -1));
+        final AppZoom z = zoom;
+        // tvOS 26 (measured): ~550 ms, no bounce, the home screen fading back behind it.
+        zoomAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        zoomAnim.setDuration(Motion.OPEN_MS);
+        zoomAnim.setInterpolator(Motion.OPEN);
+        zoomAnim.addUpdateListener(an -> z.setProgress((float) an.getAnimatedValue()));
+        zoomAnim.start();
         base.animate().alpha(0f).setDuration(Motion.OPEN_MS).setInterpolator(Motion.OPEN).start();
         // Should the app never come up, don't leave the screen covered.
         postDelayed(() -> { if (zoom != null && System.currentTimeMillis() - zoomAt > 7000) zoomClose(); }, 7500);
@@ -725,6 +722,7 @@ public class HomeScreen extends FrameLayout {
     // from the app to the home screen (measured from a recording).
     void zoomClose() {
         if (zoom == null) return;
+        if (zoomAnim != null) zoomAnim.end();
         final View z = zoom;
         z.animate().cancel();
         z.animate().alpha(0).setDuration(Motion.CLOSE_MS).setInterpolator(null).withEndAction(() -> root.removeView(z)).start();
@@ -737,6 +735,7 @@ public class HomeScreen extends FrameLayout {
     }
 
     void zoomDone() {
+        if (zoomAnim != null) zoomAnim.cancel();
         if (zoom != null) root.removeView(zoom);
         zoom = null;
         zoomFrom = null;
@@ -1506,6 +1505,7 @@ public class HomeScreen extends FrameLayout {
             layer.setScaleY(1f);
             layer.setAlpha(1f);
             pushed.add(prev);
+            prev.getChildAt(0).setVisibility(View.INVISIBLE); // the new page's frost is the same: draw only one
             slideContent(prev, 0, -px(75), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> prev.setVisibility(View.INVISIBLE));
             slideContent(layer, px(126), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
             if (focus != null) focus.requestFocus();
@@ -1570,7 +1570,11 @@ public class HomeScreen extends FrameLayout {
         layer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS); // it is on its way out
         final ViewGroup under = layers.isEmpty() ? null : layers.get(layers.size() - 1);
         boolean pop = !slide && !still && under != null && pushed.remove(under);
-        if (pop) under.setVisibility(View.VISIBLE);
+        if (pop) {
+            under.setVisibility(View.VISIBLE);
+            under.getChildAt(0).setVisibility(View.VISIBLE);
+            layer.getChildAt(0).setVisibility(View.INVISIBLE); // one frost while the pages cross
+        }
         if (pop && !animate) slideContent(under, 0, 0, 1f, 1f, 0, ease, null);
         if (animate && pop) {
             // Back: the mirror of the push. This page's content leaves to the right, the one under it returns

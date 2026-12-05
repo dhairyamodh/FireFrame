@@ -7,6 +7,7 @@ import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.view.View;
 import android.widget.FrameLayout;
 
 // Draws the blurred photo exactly behind itself, so it looks like frosted glass over the wallpaper.
@@ -33,6 +34,26 @@ final class GlassView extends FrameLayout {
     public void setGlassAlpha(float a) {
         glassAlpha = a;
         invalidate();
+    }
+
+    // Anchored glass takes its picture from where it is laid out, ignoring moves and scales on the way there,
+    // so it is drawn once and can be animated as a texture (Control Center's tiles grow and slide).
+    boolean anchored;
+    GlassView anchored() {
+        anchored = true;
+        return this;
+    }
+
+    void layoutLocation(int[] out) {
+        int x = 0, y = 0;
+        View v = this;
+        while (v != null) {
+            x += v.getLeft() - (v == this ? 0 : v.getScrollX());
+            y += v.getTop() - (v == this ? 0 : v.getScrollY());
+            v = v.getParent() instanceof View ? (View) v.getParent() : null;
+        }
+        out[0] = x;
+        out[1] = y;
     }
 
     boolean light; // the dock: a light frost that keeps the photo behind it recognisable
@@ -97,7 +118,8 @@ final class GlassView extends FrameLayout {
             }
             // Same centre-crop as the wallpaper, shifted to this view's place on screen.
             float k = Math.max((float) s.screenW / bg.getWidth(), (float) s.screenH / bg.getHeight());
-            getLocationInWindow(loc);
+            if (anchored) layoutLocation(loc);
+            else getLocationInWindow(loc);
             m.setScale(k, k);
             m.postTranslate((s.screenW - bg.getWidth() * k) / 2 - loc[0], (s.screenH - bg.getHeight() * k) / 2 - loc[1]);
             photo.getShader().setLocalMatrix(m);
