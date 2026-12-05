@@ -1497,22 +1497,42 @@ public class HomeScreen extends FrameLayout {
         }
         final ViewGroup prev = layers.size() >= 2 ? layers.get(layers.size() - 2) : null;
         if (!slide && prev != null && prev != drawerLayer && prev != hud.hudLayer) {
-            // A page opened from a page (Settings): tvOS 26 slides the old one 75 px left as it fades out in
-            // ~135 ms, and the new one comes in from 126 px right on a soft spring.
+            // A page opened from a page (Settings). tvOS 26 slides the old content 75 px left as it fades out
+            // (~135 ms) and brings the new one in from 126 px right on a soft spring. Only the content moves:
+            // the frosted background is the same on both pages, so it stays put (moving a full-screen glass
+            // cost a Fire TV Stick frames and left an empty strip at the edge).
+            layer.setLayerType(View.LAYER_TYPE_NONE, null);
             layer.setScaleX(1f);
             layer.setScaleY(1f);
-            layer.setTranslationX(px(126));
-            prev.animate().cancel();
-            prev.animate().translationX(-px(75)).alpha(0f).setDuration(Motion.PUSH_OUT_MS).setInterpolator(ease).start();
-            layer.animate().alpha(1).setDuration(200).setInterpolator(ease).start();
-            layer.animate().translationX(0).setDuration(Motion.PUSH_IN_MS).setInterpolator(Motion.PUSH)
-                    .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
+            layer.setAlpha(1f);
+            pushed.add(prev);
+            slideContent(prev, 0, -px(75), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> prev.setVisibility(View.INVISIBLE));
+            slideContent(layer, px(126), 0, 0f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
             if (focus != null) focus.requestFocus();
             return;
         }
         layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? Motion.SCROLL : glide)
                 .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         if (focus != null) focus.requestFocus();
+    }
+
+    final java.util.Set<View> pushed = new java.util.HashSet<>(); // pages hidden under a page pushed over them
+
+    // Moves a page's content (every child but its background, child 0) from one place and opacity to another.
+    void slideContent(ViewGroup page, float fromX, float toX, float fromA, float toA, int ms,
+                      android.animation.TimeInterpolator curve, Runnable end) {
+        for (int i = 1; i < page.getChildCount(); i++) {
+            View c = page.getChildAt(i);
+            c.animate().cancel();
+            c.setTranslationX(fromX);
+            c.setAlpha(fromA);
+            c.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+            final boolean last = i == page.getChildCount() - 1;
+            c.animate().translationX(toX).alpha(toA).setDuration(ms).setInterpolator(curve).withEndAction(() -> {
+                c.setLayerType(View.LAYER_TYPE_NONE, null);
+                if (last && end != null) end.run();
+            }).start();
+        }
     }
 
     void closeLayer() {
@@ -1522,6 +1542,7 @@ public class HomeScreen extends FrameLayout {
     void closeLayer(boolean animate) {
         stopWiggle();
         final ViewGroup layer = layers.remove(layers.size() - 1);
+        pushed.remove(layer);
         boolean slide = layer == drawerLayer;
         if (slide) {
             drawerLayer = null;
@@ -1542,17 +1563,16 @@ public class HomeScreen extends FrameLayout {
         }
         layer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS); // it is on its way out
         final ViewGroup under = layers.isEmpty() ? null : layers.get(layers.size() - 1);
-        boolean pop = !slide && !still && under != null && under.getTranslationX() != 0;
-        if (under != null && !animate) { under.animate().cancel(); under.setTranslationX(0); under.setAlpha(1f); }
+        boolean pop = !slide && !still && under != null && pushed.remove(under);
+        if (pop) under.setVisibility(View.VISIBLE);
+        if (pop && !animate) slideContent(under, 0, 0, 1f, 1f, 0, ease, null);
         if (animate && pop) {
-            // Back: the mirror of the push. This page leaves to the right, the one under it returns from the left.
+            // Back: the mirror of the push. This page's content leaves to the right, the one under it returns
+            // from the left; the background stays.
             Sounds.back(ctx);
             layer.animate().cancel();
-            layer.animate().translationX(px(82)).alpha(0f).setDuration(Motion.PUSH_OUT_MS).setInterpolator(ease)
-                    .withEndAction(() -> root.removeView(layer)).start();
-            under.animate().cancel();
-            under.setTranslationX(-px(97));
-            under.animate().translationX(0).alpha(1f).setDuration(Motion.PUSH_IN_MS).setInterpolator(Motion.PUSH).start();
+            slideContent(layer, 0, px(82), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> root.removeView(layer));
+            slideContent(under, -px(97), 0, 0f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
         } else if (animate) {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
