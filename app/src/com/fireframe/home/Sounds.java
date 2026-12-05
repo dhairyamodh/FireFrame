@@ -10,7 +10,7 @@ import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.Random;
 
-// Soft navigation sounds in the spirit of Apple TV: a light tick as the focus moves, a rounder knock on OK
+// Soft, quiet navigation sounds in the spirit of Apple TV (made here, not Apple's own files): a light tick as the focus moves, a rounder knock on OK
 // and a lower one on Back. They are synthesised here on first use, so the app ships no sound files.
 // Fire OS's own click is switched off on every tile (setSoundEffectsEnabled(false)) so the two never double up.
 final class Sounds {
@@ -32,10 +32,10 @@ final class Sounds {
                     .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build();
             File dir = c.getCacheDir();
-            move = pool.load(wav(dir, "nav_move", synth(38, 2300, 1900, 6.5, 0.26, 0.22)), 1);
-            select = pool.load(wav(dir, "nav_select", synth(85, 1000, 640, 19, 0.42, 0.14)), 1);
-            back = pool.load(wav(dir, "nav_back", synth(95, 640, 430, 23, 0.36, 0.1)), 1);
-            limit = pool.load(wav(dir, "nav_limit", synth(70, 330, 240, 16, 0.4, 0.05)), 1); // the dull "bonk" at the end of a row
+            move = pool.load(wav(dir, "nav_move2", synth(26, 1500, 1200, 3.5, 0.16, 0.04)), 1);
+            select = pool.load(wav(dir, "nav_select2", synth(55, 760, 560, 10, 0.24, 0.03)), 1);
+            back = pool.load(wav(dir, "nav_back2", synth(60, 560, 420, 11, 0.22, 0.03)), 1);
+            limit = pool.load(wav(dir, "nav_limit2", synth(55, 280, 220, 12, 0.24, 0.02)), 1); // the dull "bonk" at the end of a row
         } catch (Exception e) {
             pool = null; // no sound is better than a crash
         }
@@ -49,7 +49,7 @@ final class Sounds {
         boolean fast = now - lastMove < 140; // held arrow: quieter, as tvOS does during fast movement
         if (now - lastMove < 45) return; // ...but never a buzz
         lastMove = now;
-        float v = fast ? 0.35f : 0.55f, pan = Math.max(0f, Math.min(1f, x));
+        float v = fast ? 0.2f : 0.32f, pan = Math.max(0f, Math.min(1f, x));
         play(c, move, v * Math.min(1f, 2f * (1f - pan)), v * Math.min(1f, 2f * pan));
     }
 
@@ -57,12 +57,12 @@ final class Sounds {
         long now = SystemClock.uptimeMillis();
         if (now - lastMove < 120) return;
         lastMove = now;
-        play(c, limit, 0.6f);
+        play(c, limit, 0.4f);
     }
 
-    static void select(Context c) { play(c, select, 0.7f); }
+    static void select(Context c) { play(c, select, 0.45f); }
 
-    static void back(Context c) { play(c, back, 0.6f); }
+    static void back(Context c) { play(c, back, 0.4f); }
 
     static void play(Context c, int id, float volume) { play(c, id, volume, volume); }
 
@@ -84,7 +84,7 @@ final class Sounds {
             double f = f0 + (f1 - f0) * (tMs / ms);
             phase += 2 * Math.PI * f / RATE;
             double env = Math.exp(-tMs / tauMs) * Math.min(1.0, tMs / 1.2);
-            double v = Math.sin(phase) * 0.85 + Math.sin(2 * phase) * 0.15
+            double v = Math.sin(phase) * 0.95 + Math.sin(2 * phase) * 0.05
                     + (r.nextDouble() * 2 - 1) * noise * Math.exp(-tMs / 1.8);
             out[i] = (short) Math.max(-32767, Math.min(32767, v * env * amp * 32767));
         }
