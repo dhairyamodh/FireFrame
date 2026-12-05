@@ -69,7 +69,7 @@ final class SettingsPages {
 
     static final String[] SLIDE_VALUES = {"0", "1", "5", "15", "60"}; // minutes; 0 is off
     static final String[] OFF_ON = {"off", "on"}, OFF_ON_SHOWN = {"Off", "On"}, OFF_ON_SHOWN_REV = {"On", "Off"};
-    static final int[] GLASS_TINTS = {0x1A000000, 0x2E000000, 0x66000000}; // light, normal, dark
+    static final int[] GLASS_TINTS = {0x30FFFFFF, 0x1AFFFFFF, 0x47000000}; // light, normal, dark: a frost over the wallpaper
     static final String[] NIGHT_STRENGTHS = {"light", "medium", "strong"};
     static final float[] NIGHT_ALPHAS = {0.28f, 0.42f, 0.58f};
 
@@ -109,7 +109,7 @@ final class SettingsPages {
         new Setting("lang", "Language", "auto", new String[] {"auto", "en", "de"}, new String[] {"Auto", "English", "Deutsch"}),
         new Setting("clock", "Clock", "auto", new String[] {"auto", "12", "24"}, new String[] {"Auto", "12-hour", "24-hour"}),
         new Setting("clock_size", "Clock size", "normal", new String[] {"small", "normal", "large"}, new String[] {"Small", "Normal", "Large"}),
-        new Setting("date", "Date", "off", OFF_ON, OFF_ON_SHOWN),
+        new Setting("date", "Date", "on", OFF_ON, OFF_ON_SHOWN),
         new Setting("Weather", WEATHER_SETTINGS),
         new Setting("Background", BACKGROUND_SETTINGS),
         new Setting("Night mode", NIGHT_SETTINGS),
@@ -219,18 +219,21 @@ final class SettingsPages {
     // A page of Settings: dark glass, the title centred at the top, a large icon on the left, the list on the right.
     FrameLayout pageLayer(String titleText) {
         FrameLayout layer = new FrameLayout(s.ctx);
-        layer.addView(new GlassView(s, 0, 0xB8000000), new FrameLayout.LayoutParams(-1, -1));
+        layer.addView(new GlassView(s, 0, 0x73000000), new FrameLayout.LayoutParams(-1, -1));
         TextView title = new TextView(s.ctx);
         s.style(title, 44, s.semibold);
         title.setGravity(Gravity.CENTER);
         title.setText(titleText);
         title.setTag("title");
         layer.addView(title, s.at(0, 66, 1920, -2));
-        ImageView icon = new ImageView(s.ctx);
-        icon.setImageBitmap(s.bitmap("ui/settings.png"));
-        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        icon.setAlpha(0.92f);
-        layer.addView(icon, s.at(290, 340, 360, 360));
+        View icon = new Tv.SettingsIcon(s.ctx);
+        icon.setElevation(s.px(24));
+        icon.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), v.getWidth() * 0.225f);
+            }
+        });
+        layer.addView(icon, s.at(290, 360, 340, 340));
         return layer;
     }
 

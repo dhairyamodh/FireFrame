@@ -111,7 +111,7 @@ public class HomeScreen extends FrameLayout {
     PackageManager pm;
     int screenW, screenH;
     float s;
-    Typeface medium, semibold;
+    Typeface light, medium, semibold;
     FrameLayout root, base;
     ImageView wallView, wallFade; // wallFade fades the next photo in over wallView
     GlassView glass;
@@ -178,6 +178,7 @@ public class HomeScreen extends FrameLayout {
         screenW = Math.max(dm.widthPixels, dm.heightPixels);
         screenH = Math.min(dm.widthPixels, dm.heightPixels);
         s = screenW / 1920f; // laid out at 1920x1080, scaled to the real screen
+        light = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Light.ttf");
         medium = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-Medium.ttf");
         semibold = Typeface.createFromAsset(ctx.getAssets(), "fonts/Inter-SemiBold.ttf");
         Sounds.init(ctx);
@@ -204,17 +205,19 @@ public class HomeScreen extends FrameLayout {
         root.addView(nightScrim, new FrameLayout.LayoutParams(-1, -1));
 
         clock = new TextView(ctx);
-        style(clock, 66, medium);
-        clock.setShadowLayer(px(16), 0, px(2), 0x40000000);
-        base.addView(clock, at(140, 60, -2, -2));
+        style(clock, 150, light);
+        clock.setGravity(Gravity.CENTER);
+        clock.setShadowLayer(px(24), 0, px(2), 0x59000000);
+        base.addView(clock, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         // Under the clock: the date and the weather, if they're turned on in the settings.
         dateLine = new TextView(ctx);
-        style(dateLine, 28, medium);
+        style(dateLine, 30, medium);
+        dateLine.setGravity(Gravity.CENTER);
         dateLine.setAlpha(0.85f);
         dateLine.setShadowLayer(px(10), 0, px(1), 0x80000000);
         dateLine.setVisibility(View.GONE);
-        base.addView(dateLine, at(142, 140, -2, -2));
+        base.addView(dateLine, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
 
         // Top right: night mode (when turned on in the settings), wallpaper, all apps, settings.
         moonBtn = addIconView(new HudIcon(this, QuickMenu.HUD_SLEEP), 1920 - 140 - 76 * 4 - 24 * 3, new View.OnClickListener() {
@@ -246,12 +249,14 @@ public class HomeScreen extends FrameLayout {
         moveHint.setGravity(Gravity.CENTER);
         moveHint.setShadowLayer(px(10), 0, px(1), 0x80000000);
         moveHint.setVisibility(View.GONE);
-        base.addView(moveHint, at(0, 934, 1920, -2));
+        base.addView(moveHint, at(0, 1020, 1920, -2));
 
         // The dock: a frosted glass bar, its apps scrolling sideways inside it.
-        glass = new GlassView(this, 46, look.glassTint());
+        glass = new GlassView(this, 44, look.glassTint()).liquid();
         HorizontalScrollView scroller = new HorizontalScrollView(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
+        scroller.setHorizontalFadingEdgeEnabled(true); // cards fade out at the ends instead of being cut off
+        scroller.setFadingEdgeLength(px(70));
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroller.setPadding(px(15), px(15), px(15), px(15));
         scroller.setClipToPadding(false);
@@ -261,6 +266,7 @@ public class HomeScreen extends FrameLayout {
         scroller.addView(dockRow, new FrameLayout.LayoutParams(-2, -1));
         glass.addView(scroller, new FrameLayout.LayoutParams(-1, -1));
         glass.setClipChildren(false);
+        base.setClipChildren(false); // a focused card and its name reach past the dock
         base.addView(glass, at(100, 910 - (tileH() + 30), 1720, tileH() + 30));
 
         wall.showWallpaper(wall.wallpaperKey());
@@ -480,7 +486,7 @@ public class HomeScreen extends FrameLayout {
     // Dock size, in the 1920x1080 layout. Compact fits a seventh app on the dock.
     boolean compact() { return "compact".equals(prefs.getString("dock_size", "normal")); }
     int tileW() { return compact() ? 270 : 320; }
-    int tileH() { return compact() ? 222 : 252; }
+    int tileH() { return cardH(tileW()) + 32; } // the card and its margins; the name hangs below the dock
 
     void saveDock() {
         // Hidden apps aren't in the shown dock, but they keep a place in the saved one: shown again, they are back on the dock.
@@ -523,8 +529,8 @@ public class HomeScreen extends FrameLayout {
     // centred and only as wide as its tiles. The quick menu uses it too, so both docks are the same size.
     int[] dockBox(int tiles) {
         int h = tileH() + 30;
-        int w = dockFit() ? Math.min(1800, Math.max(1, tiles) * tileW() + 30) : 1720; // 1800 leaves room for five full tiles
-        return new int[] {(1920 - w) / 2, 910 - h, w, h};
+        int w = dockFit() ? Math.min(1800, Math.max(1, tiles) * tileW() + 30) : 1800;
+        return new int[] {(1920 - w) / 2, 1080 - 130 - h, w, h};
     }
 
     // The dock's place. A change of width glides smoothly, always around the centre.
@@ -1125,7 +1131,7 @@ public class HomeScreen extends FrameLayout {
     // A full screen grid of apps: the app drawer, or the inside of a folder.
     ViewGroup showGrid(String titleText, String hintText, Map<String, String> apps, int where, String folder, View anchor) {
         FrameLayout layer = new FrameLayout(ctx);
-        layer.addView(new GlassView(this, 0, 0x8C000000), new FrameLayout.LayoutParams(-1, -1));
+        layer.addView(new GlassView(this, 0, 0x59000000), new FrameLayout.LayoutParams(-1, -1));
         TextView title = new TextView(ctx);
         style(title, 48, semibold);
         title.setText(titleText);

@@ -20,6 +20,28 @@ final class GlassView extends FrameLayout {
     final Matrix m = new Matrix();
     final int[] loc = new int[2];
     Bitmap shaderFor;
+    // Liquid glass, as on Apple TV since tvOS 26: a light frost, a sheen across the top, and a rim of light that is
+    // bright along the top edge and fades down the sides.
+    boolean liquid;
+    final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    int sheenH;
+
+    GlassView liquid() {
+        liquid = true;
+        rim.setStyle(Paint.Style.STROKE);
+        rim.setStrokeWidth(Math.max(1.5f, s.px(2f)));
+        return this;
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        if (!liquid || h == sheenH) return;
+        sheenH = h;
+        sheen.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.55f, 0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        rim.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[] {0xB3FFFFFF, 0x33FFFFFF, 0x14FFFFFF, 0x40FFFFFF},
+                new float[] {0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+    }
 
     void setTint(int color) {
         tint.setColor(color);
@@ -54,6 +76,13 @@ final class GlassView extends FrameLayout {
             c.drawRoundRect(rect, radius, radius, photo);
         }
         c.drawRoundRect(rect, radius, radius, tint);
+        if (liquid) {
+            c.drawRoundRect(rect, radius, radius, sheen);
+            float e = rim.getStrokeWidth() / 2;
+            rect.inset(e, e);
+            c.drawRoundRect(rect, radius - e, radius - e, rim);
+            return;
+        }
         if (radius > 0) {
             float e = edge.getStrokeWidth() / 2;
             rect.inset(e, e);

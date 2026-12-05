@@ -284,4 +284,48 @@ final class Tv {
             sweepAt = -1;
         }
     }
+
+    // The Settings icon, drawn rather than scaled up from a small bitmap so it stays sharp at any size:
+    // a grey rounded square, lit from the top, with a silver gear on it.
+    static final class SettingsIcon extends View {
+        final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final RectF r = new RectF();
+        final android.graphics.Path gear = new android.graphics.Path();
+
+        SettingsIcon(Context c) { super(c); }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), s = Math.min(w, h);
+            float x0 = (w - s) / 2, y0 = (h - s) / 2, cx = w / 2, cy = h / 2;
+            r.set(x0, y0, x0 + s, y0 + s);
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new LinearGradient(0, y0, 0, y0 + s, 0xFF9A9AA0, 0xFF4A4A4F, Shader.TileMode.CLAMP));
+            c.drawRoundRect(r, s * 0.225f, s * 0.225f, p);
+            p.setShader(new LinearGradient(0, y0, 0, y0 + s * 0.5f, 0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+            c.drawRoundRect(r, s * 0.225f, s * 0.225f, p);
+            // The gear: a ring with twelve rounded teeth, a dark hub and a light axle.
+            float ro = s * 0.36f, ri = s * 0.29f, tw = s * 0.075f;
+            gear.reset();
+            gear.addCircle(cx, cy, ri, android.graphics.Path.Direction.CW);
+            for (int i = 0; i < 12; i++) {
+                double a = Math.PI * 2 * i / 12;
+                android.graphics.Path tooth = new android.graphics.Path();
+                tooth.addRoundRect(new RectF(cx - tw / 2, cy - ro, cx + tw / 2, cy - ri + tw), tw * 0.3f, tw * 0.3f,
+                        android.graphics.Path.Direction.CW);
+                Matrix m = new Matrix();
+                m.setRotate((float) Math.toDegrees(a), cx, cy);
+                tooth.transform(m);
+                gear.op(tooth, android.graphics.Path.Op.UNION);
+            }
+            p.setShader(new LinearGradient(0, cy - ro, 0, cy + ro, 0xFFF4F4F6, 0xFFB8B8BE, Shader.TileMode.CLAMP));
+            c.drawPath(gear, p);
+            p.setShader(null);
+            p.setColor(0xFF505055);
+            c.drawCircle(cx, cy, s * 0.17f, p);
+            p.setShader(new LinearGradient(0, cy - s * 0.08f, 0, cy + s * 0.08f, 0xFFE8E8EC, 0xFFA8A8AE, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, s * 0.075f, p);
+            p.setShader(null);
+        }
+    }
 }
