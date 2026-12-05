@@ -651,6 +651,11 @@ public class HomeScreen extends FrameLayout {
 
     void launch(final String p, String label) {
         noteRecent(p);
+        // The icon starts to grow the moment OK is pressed, whichever way the app is then opened.
+        View f = findFocus();
+        Tv.Card card = f instanceof FrameLayout && ((FrameLayout) f).getChildCount() > 0
+                && ((FrameLayout) f).getChildAt(0) instanceof Tv.Card ? (Tv.Card) ((FrameLayout) f).getChildAt(0) : null;
+        if (card != null && card.bitmap != null && isShown()) zoomOpen(card);
         // The Appstore's screens are Amazon's launcher on Fire OS 7: leave them alone until Home.
         if (p.equals(HomeService.APPSTORE)) {
             HomeService.pause(false);
@@ -669,10 +674,6 @@ public class HomeScreen extends FrameLayout {
             showCaption(L.t("Couldn't open that app"));
             return;
         }
-        View f = findFocus();
-        Tv.Card card = f instanceof FrameLayout && ((FrameLayout) f).getChildCount() > 0
-                && ((FrameLayout) f).getChildAt(0) instanceof Tv.Card ? (Tv.Card) ((FrameLayout) f).getChildAt(0) : null;
-        if (card != null && card.bitmap != null && isShown()) zoomOpen(card);
         try {
             ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             // The app fades in over the icon that has just filled the screen, instead of Fire OS's slide.
