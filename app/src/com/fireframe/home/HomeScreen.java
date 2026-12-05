@@ -395,6 +395,7 @@ public class HomeScreen extends FrameLayout {
     @Override
     public void setVisibility(int visibility) {
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+        if (visibility != VISIBLE && zoom != null) zoomDone(); // hidden behind the app: nothing to show later
         super.setVisibility(visibility);
     }
 
@@ -403,10 +404,9 @@ public class HomeScreen extends FrameLayout {
         // would jump from the dock back to where it was: so the app does the overlay's reset too.
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         long now = System.currentTimeMillis();
-        if (zoom != null) {
-            if (now - zoomAt > 900) post(this::zoomClose); // back from the app: shrink into the icon
-            else zoomDone(); // shown again straight away: the app didn't open over us
-        }
+        // Back on the home screen: the launch window is simply gone, with nothing left to fade (fading the
+        // icon's window out again showed as a flicker).
+        if (zoom != null) zoomDone();
         if (reset) homeResetAt = now;
         else if (ctx instanceof Activity && now - homeResetAt < 15000) {
             reset = true;

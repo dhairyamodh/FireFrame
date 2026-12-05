@@ -57,8 +57,8 @@ final class AppZoom extends View {
         }
         c.drawRoundRect(now, r, r, fill);
         c.drawRoundRect(now, r, r, shade);
-        // The icon: from its own size to a third larger, centred on the window, fading out in the second half.
-        float a = t < 0.45f ? 1f : Math.max(0f, 1f - (t - 0.45f) / 0.4f);
+        // The icon: from its own size to a third larger, centred on the window, gone by half-way.
+        float a = t < 0.15f ? 1f : Math.max(0f, 1f - (t - 0.15f) / 0.35f); // gone by half-way
         if (icon != null && a > 0) {
             float s = 1f + 0.35f * t;
             float iw = from.width() * s, ih = from.height() * s;

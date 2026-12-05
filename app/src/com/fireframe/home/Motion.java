@@ -17,7 +17,7 @@ final class Motion {
     // A label fades in under the focused icon; the old one goes in a single frame.
     static final int LABEL_MS = 110;
     // App open: the window grows from the icon to full screen, no bounce. Close is a plain dissolve.
-    static final int OPEN_MS = 550, CLOSE_MS = 480;
+    static final int OPEN_MS = 400, CLOSE_MS = 480; // tvOS measures ~550, but on a Fire TV the app itself starts later: quicker feels closer
     static final Interpolator OPEN = new PathInterpolator(0.25f, 0.4f, 0.1f, 1f);
     // Dock to grid and back, and one grid row.
     static final int SCROLL_MS = 700, ROW_MS = 600;
