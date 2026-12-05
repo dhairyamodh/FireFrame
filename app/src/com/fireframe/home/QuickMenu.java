@@ -275,7 +275,7 @@ final class QuickMenu {
     void circle(LinearLayout row, int kind, final Runnable action) {
         final FrameLayout t = s.focusTile(46, 1.08f, true);
         t.setId(View.generateViewId());
-        final GlassView glass = new GlassView(s, 46, 0x14FFFFFF).liquid();
+        final GlassView glass = new GlassView(s, 46, s.look.glassTint()).liquid().light();
         t.addView(glass, new FrameLayout.LayoutParams(-1, -1));
         t.addView(new HudIcon(s, kind), new FrameLayout.LayoutParams(s.px(38), s.px(38), Gravity.CENTER));
         final View.OnFocusChangeListener look = t.getOnFocusChangeListener();
@@ -311,7 +311,7 @@ final class QuickMenu {
     View cc(int kind, String label, String sub, final Runnable action) {
         final FrameLayout t = s.focusTile(TILE_H / 2, 1.06f, true);
         t.setId(View.generateViewId());
-        final GlassView glass = new GlassView(s, TILE_H / 2, 0x14FFFFFF).liquid();
+        final GlassView glass = new GlassView(s, TILE_H / 2, s.look.glassTint()).liquid().light();
         t.addView(glass, new FrameLayout.LayoutParams(-1, -1));
         HudIcon icon = new HudIcon(s, kind);
         if (kind == HUD_WIFI && sub != null) icon.setBaseColor(0xFF0091FF); // connected: tvOS blue

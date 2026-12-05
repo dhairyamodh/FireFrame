@@ -221,7 +221,7 @@ public class HomeScreen extends FrameLayout {
 
         // Top right, as on tvOS 26: a small dark glass capsule with the time and the profile picture. The picture
         // opens Control Center, which turns this into its row of tabs (see QuickMenu).
-        statusPill = new GlassView(this, 28, 0x59202024).liquid();
+        statusPill = new GlassView(this, 28, look.glassTint()).liquid().light();
         LinearLayout pillRow = new LinearLayout(ctx);
         statusRow = pillRow;
         pillRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1052,6 +1052,20 @@ public class HomeScreen extends FrameLayout {
 
     // The profile picture at the end of the capsule: the TV's first initial on a warm circle.
     View avatar() {
+        // A photo, when there is one: Fire OS keeps the Amazon profile picture to itself, so it is sent with
+        // adb push (files/avatar.jpg in the app's external files folder).
+        java.io.File f = ctx.getExternalFilesDir(null) == null ? null : new java.io.File(ctx.getExternalFilesDir(null), "avatar.jpg");
+        android.graphics.Bitmap photo = f != null && f.exists() ? android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+        if (photo != null) {
+            ImageView img = new ImageView(ctx);
+            img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            img.setImageBitmap(photo);
+            img.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setOval(0, 0, v.getWidth(), v.getHeight()); }
+            });
+            img.setClipToOutline(true);
+            return img;
+        }
         TextView a = new TextView(ctx);
         style(a, 22, semibold);
         a.setGravity(Gravity.CENTER);
@@ -1347,6 +1361,7 @@ public class HomeScreen extends FrameLayout {
 
     // A full screen grid of apps: the app drawer, or the inside of a folder.
     static final int DRAWER_MS = Motion.SCROLL_MS; // dock <-> grid, measured
+    static final int GRID_FROM = 1052 - (415 + 16); // grid moved down so its first row sits on the peek row
 
     // All the apps, as on tvOS 26: the dock's row moves to the top and the other apps follow in rows of six,
     // the same size as on the dock, with no title; only the focused one shows its name.
@@ -1466,12 +1481,15 @@ public class HomeScreen extends FrameLayout {
         layer.setAlpha(0);
         layer.setLayerType(View.LAYER_TYPE_HARDWARE, null); // one texture while it moves: smooth on a Fire TV Stick
         if (slide) {
-            layer.setTranslationY(px(DOCK_Y - 110)); // the grid rises in step with the home screen above it
+            // The grid's first row starts exactly where the peek row is, and takes its place at once: the peek
+            // row lives in the home screen's frame, which cut its icons off as the frame moved up.
+            layer.setTranslationY(px(GRID_FROM));
             layer.setAlpha(1f);
+            peekRow.animate().cancel();
+            peekRow.setAlpha(0f);
             // tvOS: the whole home screen scrolls up; the dock's band comes to rest at the top, the grid follows.
             base.animate().translationY(-px(DOCK_Y - 110)).setDuration(DRAWER_MS).setInterpolator(Motion.SCROLL).start();
             backdrop.animate().alpha(1f).setDuration(DRAWER_MS).start();
-            peekRow.animate().alpha(0f).setDuration(160).start();
         } else {
             layer.setScaleX(1.04f);
             layer.setScaleY(1.04f);
@@ -1511,7 +1529,7 @@ public class HomeScreen extends FrameLayout {
             if (animate) {
                 base.animate().translationY(0).alpha(1).setDuration(DRAWER_MS).setInterpolator(Motion.SCROLL).start();
                 backdrop.animate().alpha(0f).setDuration(DRAWER_MS).start();
-                peekRow.animate().alpha(1f).setStartDelay(120).setDuration(200).start();
+                // the peek row comes back only once the grid's first row has landed on its place (below)
             } else { base.setTranslationY(0); base.setAlpha(1); backdrop.setAlpha(0f); peekRow.setAlpha(1f); }
         }
         final boolean still = layer == hud.hudLayer; // Control Center: its tab row stays put as it fades
@@ -1537,7 +1555,8 @@ public class HomeScreen extends FrameLayout {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             layer.animate().cancel();
-            layer.animate().alpha(slide ? 1 : 0).translationY(slide ? px(DOCK_Y - 110) : 0).scaleX(slide || still ? 1 : 1.03f).scaleY(slide || still ? 1 : 1.03f)
+            if (slide) postDelayed(() -> { if (drawerLayer == null) peekRow.setAlpha(1f); }, DRAWER_MS);
+            layer.animate().alpha(slide ? 1 : 0).translationY(slide ? px(GRID_FROM) : 0).scaleX(slide || still ? 1 : 1.03f).scaleY(slide || still ? 1 : 1.03f)
                     .setDuration(slide ? DRAWER_MS : still ? Motion.CC_CLOSE_MS : 180).setInterpolator(slide ? Motion.SCROLL : glide).withEndAction(() -> root.removeView(layer)).start();
         } else {
             root.removeView(layer);
