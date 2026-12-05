@@ -96,7 +96,7 @@ final class QuickMenu {
         View general = null;
         for (int i = 0; i < CC_TABS.length; i++) {
             View content = i == 0 ? s.avatar() : new HudIcon(s, i == 1 ? HUD_CONTROLS : HUD_IMAGE);
-            View t = tab(tabs, content, i == 0 ? 52 : 34, i);
+            View t = tab(tabs, content, i == 0 ? 52 : i == 2 ? 44 : 34, i);
             if (i == 1) general = t;
         }
         row.addView(tabs, new FrameLayout.LayoutParams(-2, -1));
@@ -114,6 +114,7 @@ final class QuickMenu {
         ccCol.setOrientation(LinearLayout.VERTICAL);
         ccCol.setPadding(s.px(28), s.px(22), s.px(28), s.px(16));
         ccCol.setClipChildren(false);
+        ccCol.setClipToPadding(false); // a focused tile grows past the padding
         ccPanel.addView(ccCol, new FrameLayout.LayoutParams(-1, -2));
         android.animation.LayoutTransition lt = new android.animation.LayoutTransition();
         lt.enableTransitionType(android.animation.LayoutTransition.CHANGING);
