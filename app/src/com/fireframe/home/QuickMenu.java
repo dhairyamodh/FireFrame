@@ -130,7 +130,9 @@ final class QuickMenu {
             t.setAlpha(0f);
             t.setScaleX(0.6f);
             t.setScaleY(0.6f);
-            t.animate().alpha(1).scaleX(1).scaleY(1).setStartDelay(60).setDuration(260).setInterpolator(s.liftCurve).start();
+            float to = t.isFocused() ? 1.08f : 1f; // the focused tab keeps its lift
+            t.animate().alpha(1).scaleX(to).scaleY(to).setStartDelay(60).setDuration(260).setInterpolator(s.liftCurve)
+                    .withEndAction(() -> t.animate().setStartDelay(0)).start();
         }
         dim.setAlpha(0f);
         dim.animate().alpha(1).setDuration(260).start();

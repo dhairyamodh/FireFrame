@@ -28,9 +28,13 @@ final class AppZoom extends View {
         this.icon = icon;
         this.from.set(from);
         this.fromRadius = radius;
-        soft = icon == null ? null : Wallpapers.blurred(icon, 48, 2, 3);
-        if (soft != null) fill.setShader(new BitmapShader(soft, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-        else fill.setColor(0xFF1C1C1E);
+        // The window takes the icon's own background colour (its corner), like an app's launch screen.
+        soft = null;
+        int bg = 0xFF1C1C1E;
+        try {
+            if (icon != null) bg = icon.getPixel(Math.min(4, icon.getWidth() - 1), Math.min(4, icon.getHeight() - 1)) | 0xFF000000;
+        } catch (Exception e) { /* a hardware bitmap can't be read: keep the dark grey */ }
+        fill.setColor(bg);
         if (icon != null) iconPaint.setShader(new BitmapShader(icon, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
         shade.setColor(0x33000000);
     }

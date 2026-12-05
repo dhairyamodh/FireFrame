@@ -375,14 +375,17 @@ public class HomeScreen extends FrameLayout {
     View statusRow;
 
     // Control Center takes over the capsule: its glass fades and its contents give way to Control Center's row.
+    android.animation.ObjectAnimator statusFade;
+
     void statusGlass(boolean on) {
         statusRow.setAlpha(on ? 1f : 0f);
-        statusPill.animate().cancel();
+        if (statusFade != null) statusFade.cancel(); // a fade still running must not undo this one
+        statusFade = null;
         if (snap || !isShown()) statusPill.setGlassAlpha(on ? 1f : 0f);
         else {
-            android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(statusPill, "glassAlpha", statusPill.glassAlpha, on ? 1f : 0f);
-            a.setDuration(on ? 260 : 200);
-            a.start();
+            statusFade = android.animation.ObjectAnimator.ofFloat(statusPill, "glassAlpha", statusPill.glassAlpha, on ? 1f : 0f);
+            statusFade.setDuration(on ? 260 : 200);
+            statusFade.start();
         }
     }
 
@@ -654,11 +657,13 @@ public class HomeScreen extends FrameLayout {
         prefs.edit().putString("recent_apps", TextUtils.join(",", r)).apply();
     }
 
-    void launch(final String p, String label) {
+    void launch(final String p, String label) { launch(p, label, null); }
+
+    void launch(final String p, String label, Tv.Card from) {
         noteRecent(p);
         // The icon starts to grow the moment OK is pressed, whichever way the app is then opened.
         View f = findFocus();
-        Tv.Card card = f instanceof FrameLayout && ((FrameLayout) f).getChildCount() > 0
+        Tv.Card card = from != null ? from : f instanceof FrameLayout && ((FrameLayout) f).getChildCount() > 0
                 && ((FrameLayout) f).getChildAt(0) instanceof Tv.Card ? (Tv.Card) ((FrameLayout) f).getChildAt(0) : null;
         if (card != null && card.bitmap != null && isShown()) zoomOpen(card);
         // The Appstore's screens are Amazon's launcher on Fire OS 7: leave them alone until Home.
@@ -676,6 +681,7 @@ public class HomeScreen extends FrameLayout {
         Intent i = pm.getLeanbackLaunchIntentForPackage(p);
         if (i == null) i = pm.getLaunchIntentForPackage(p);
         if (i == null) {
+            zoomDone();
             showCaption(L.t("Couldn't open that app"));
             return;
         }
@@ -713,7 +719,7 @@ public class HomeScreen extends FrameLayout {
         zoomAnim.setInterpolator(Motion.OPEN);
         zoomAnim.addUpdateListener(an -> z.setProgress((float) an.getAnimatedValue()));
         zoomAnim.start();
-        base.animate().alpha(0f).setDuration(Motion.OPEN_MS).setInterpolator(Motion.OPEN).start();
+        base.animate().alpha(0f).setDuration(Motion.OPEN_MS).setInterpolator(Motion.OPEN).setUpdateListener(null).start();
         // Should the app never come up, don't leave the screen covered.
         postDelayed(() -> { if (zoom != null && System.currentTimeMillis() - zoomAt > 7000) zoomClose(); }, 7500);
     }
@@ -731,7 +737,7 @@ public class HomeScreen extends FrameLayout {
         base.animate().cancel();
         base.setScaleX(1f);
         base.setScaleY(1f);
-        base.animate().alpha(1f).setDuration(Motion.CLOSE_MS).setInterpolator(null).start();
+        base.animate().alpha(1f).setDuration(Motion.CLOSE_MS).setInterpolator(null).setUpdateListener(null).start();
     }
 
     void zoomDone() {
@@ -801,8 +807,9 @@ public class HomeScreen extends FrameLayout {
                 folders.pickApp(p, folder);
                 return;
             }
+            Tv.Card own = t.getChildAt(0) instanceof Tv.Card ? (Tv.Card) t.getChildAt(0) : null; // before the folder closes
             if (where == FOLDER) closeLayer(); // the folder closes as the app opens
-            launch(p, label);
+            launch(p, label, own);
         });
         t.setOnLongClickListener(v -> {
             if (where == DOCK) move.startMove(v); // holding a dock tile picks it up
@@ -1050,11 +1057,32 @@ public class HomeScreen extends FrameLayout {
     }
 
     // The profile picture at the end of the capsule: the TV's first initial on a warm circle.
+    static android.graphics.Bitmap avatarCache;
+    static long avatarStamp;
+
+    // Decoded once, small: a camera photo at full size would be tens of megabytes.
+    static android.graphics.Bitmap avatarPhoto(java.io.File f) {
+        if (avatarCache != null && avatarStamp == f.lastModified()) return avatarCache;
+        android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+        o.inSampleSize = 1;
+        while (Math.min(o.outWidth, o.outHeight) / (o.inSampleSize * 2) >= 128) o.inSampleSize *= 2;
+        o.inJustDecodeBounds = false;
+        try {
+            avatarCache = android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+            avatarStamp = f.lastModified();
+        } catch (OutOfMemoryError e) {
+            avatarCache = null;
+        }
+        return avatarCache;
+    }
+
     View avatar() {
         // A photo, when there is one: Fire OS keeps the Amazon profile picture to itself, so it is sent with
         // adb push (files/avatar.jpg in the app's external files folder).
         java.io.File f = ctx.getExternalFilesDir(null) == null ? null : new java.io.File(ctx.getExternalFilesDir(null), "avatar.jpg");
-        android.graphics.Bitmap photo = f != null && f.exists() ? android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath()) : null;
+        android.graphics.Bitmap photo = f != null && f.exists() ? avatarPhoto(f) : null;
         if (photo != null) {
             ImageView img = new ImageView(ctx);
             img.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -1495,7 +1523,7 @@ public class HomeScreen extends FrameLayout {
             layer.setScaleY(1.04f);
         }
         final ViewGroup prev = layers.size() >= 2 ? layers.get(layers.size() - 2) : null;
-        if (!slide && prev != null && prev != drawerLayer && prev != hud.hudLayer) {
+        if (!slide && prev != null && pages.contains(layer) && pages.contains(prev)) {
             // A page opened from a page (Settings). tvOS 26 slides the old content 75 px left as it fades out
             // (~135 ms) and brings the new one in from 126 px right on a soft spring. Only the content moves:
             // the frosted background is the same on both pages, so it stays put (moving a full-screen glass
@@ -1517,28 +1545,34 @@ public class HomeScreen extends FrameLayout {
     }
 
     final java.util.Set<View> pushed = new java.util.HashSet<>(); // pages hidden under a page pushed over them
+    // Full-screen pages (Settings, the wallpaper picker): only these slide over each other. Weak, so a closed
+    // page isn't kept alive.
+    final java.util.Set<View> pages = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<View, Boolean>());
 
     // Moves a page's content (every child but its background, child 0) from one place and opacity to another.
     void slideContent(ViewGroup page, float fromX, float toX, float fromA, float toA, int ms,
-                      android.animation.TimeInterpolator curve, Runnable end) {
+                      android.animation.TimeInterpolator curve, final Runnable end) {
+        // end runs once, after the last child that moves (or at once when nothing moves)
+        View lastMoving = null;
+        for (int i = 1; i < page.getChildCount(); i++) if (!"still".equals(page.getChildAt(i).getTag())) lastMoving = page.getChildAt(i);
         for (int i = 1; i < page.getChildCount(); i++) {
-            View c = page.getChildAt(i);
+            final View c = page.getChildAt(i);
             c.animate().cancel();
             if ("still".equals(c.getTag())) { // shared by both pages: it doesn't move
                 c.setTranslationX(0);
                 c.setAlpha(1f);
-                if (i == page.getChildCount() - 1 && end != null) end.run();
                 continue;
             }
             c.setTranslationX(fromX);
             c.setAlpha(fromA);
             c.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-            final boolean last = i == page.getChildCount() - 1;
+            final boolean last = c == lastMoving;
             c.animate().translationX(toX).alpha(toA).setDuration(ms).setInterpolator(curve).withEndAction(() -> {
                 c.setLayerType(View.LAYER_TYPE_NONE, null);
                 if (last && end != null) end.run();
             }).start();
         }
+        if (lastMoving == null && end != null) end.run();
     }
 
     void closeLayer() {

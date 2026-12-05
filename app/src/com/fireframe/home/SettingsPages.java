@@ -221,6 +221,7 @@ final class SettingsPages {
     // A page of Settings: dark glass, the title centred at the top, a large icon on the left, the list on the right.
     FrameLayout pageLayer(String titleText) {
         FrameLayout layer = new FrameLayout(s.ctx);
+        s.pages.add(layer);
         layer.addView(new GlassView(s, 0, 0x73000000), new FrameLayout.LayoutParams(-1, -1));
         TextView title = new TextView(s.ctx);
         s.style(title, 57, s.display); // Title 2, in the soft grey tvOS 26 uses for page titles

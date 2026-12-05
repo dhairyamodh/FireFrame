@@ -25,8 +25,13 @@ final class WallpaperPicker {
         this.s = s;
     }
 
+    static final java.util.concurrent.ExecutorService LOADER = java.util.concurrent.Executors.newSingleThreadExecutor();
+    int generation; // thumbnails still loading for a grid that has since been refilled are dropped
+
     void open(View anchor) {
+        category = ""; // a new grid: fill it whatever was shown last time
         FrameLayout layer = new FrameLayout(s.ctx);
+        s.pages.add(layer);
         layer.setClipChildren(false);
         layer.addView(new GlassView(s, 0, 0x8C000000), new FrameLayout.LayoutParams(-1, -1));
         TextView title = new TextView(s.ctx);
@@ -97,6 +102,7 @@ final class WallpaperPicker {
     void fill(String cat, boolean animate) {
         if (cat.equals(category)) return;
         category = cat;
+        generation++;
         grid.removeAllViews();
         String now = s.wall.wallpaperKey();
         int i = 0;
@@ -140,6 +146,7 @@ final class WallpaperPicker {
             Sounds.select(s.ctx);
             s.wall.pick(key);
             s.closeLayer();
+            for (Runnable r : s.settings.pageRedraws) r.run(); // "Wallpaper source" may have become All
         });
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
         lp.width = s.px(THUMB_W);
@@ -147,10 +154,12 @@ final class WallpaperPicker {
         lp.rightMargin = index % COLS < COLS - 1 ? s.px(GAP) : 0;
         lp.bottomMargin = s.px(30);
         grid.addView(t, lp);
-        new Thread(() -> {
+        final int gen = generation;
+        LOADER.execute(() -> {
+            if (gen != generation) return;
             final Bitmap b = s.wall.thumb(key, THUMB_W);
-            if (b != null) s.post(() -> card.setBitmap(b));
-        }).start();
+            if (b != null) s.post(() -> { if (gen == generation) card.setBitmap(b); });
+        });
         return t;
     }
 }
