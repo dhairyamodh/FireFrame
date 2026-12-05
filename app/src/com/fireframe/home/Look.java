@@ -93,6 +93,9 @@ final class Look {
     void applyGlass() {
         int i = Arrays.asList("light", "normal", "dark").indexOf(s.prefs.getString("glass", "normal"));
         s.glass.setTint(SettingsPages.GLASS_TINTS[Math.max(i, 0)]);
+        // The same choice for every other glass: Control Center, the capsule, menus and Settings.
+        GlassView.mood = i == 0 ? 0x1FFFFFFF : i == 2 ? 0x4D000000 : 0;
+        s.wall.invalidateGlass(s.root);
     }
 
     int glassTint() {

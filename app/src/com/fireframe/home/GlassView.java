@@ -26,6 +26,8 @@ final class GlassView extends FrameLayout {
     final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     int sheenH;
 
+    static int mood; // the "Glass" setting's shade over every glass but the dock's, which has its own tint
+    final Paint moodPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     float glassAlpha = 1f; // the glass alone, not what is on it: Control Center fades the capsule's glass away
 
     public void setGlassAlpha(float a) {
@@ -97,6 +99,10 @@ final class GlassView extends FrameLayout {
             c.drawRoundRect(rect, radius, radius, photo);
         }
         c.drawRoundRect(rect, radius, radius, tint);
+        if (!light && mood != 0) {
+            moodPaint.setColor(mood);
+            c.drawRoundRect(rect, radius, radius, moodPaint);
+        }
         if (liquid) {
             c.drawRoundRect(rect, radius, radius, sheen);
             float e = rim.getStrokeWidth() / 2;

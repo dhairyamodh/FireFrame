@@ -197,9 +197,9 @@ final class QuickMenu {
                 s.look.toggleNight();
                 refreshNight();
             });
-            cc(HUD_REMOTE, "Remotes and Devices", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
+            cc(HUD_REMOTE, "Remotes", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_remotes", from); });
             cc(HUD_APPS, "All Apps", null, () -> { s.closeLayer(false); s.openDrawer(from); });
-            cc(HUD_CONTROLS, "Display and Sounds", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_video", from); });
+            cc(HUD_CONTROLS, "Display", null, () -> { s.closeLayer(false); s.settings.openSystem("sys_video", from); });
             cc(HUD_SETTINGS, "Settings", null, () -> { s.closeLayer(false); s.settings.openSettings(from); });
         } else {
             cc(HUD_IMAGE, "Next Wallpaper", null, () -> s.wall.nextWallpaper());

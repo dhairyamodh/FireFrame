@@ -395,6 +395,10 @@ public class HomeScreen extends FrameLayout {
         // would jump from the dock back to where it was: so the app does the overlay's reset too.
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         long now = System.currentTimeMillis();
+        if (zoom != null) {
+            if (now - zoomAt > 900) post(this::zoomClose); // back from the app: shrink into the icon
+            else zoomDone(); // shown again straight away: the app didn't open over us
+        }
         if (reset) homeResetAt = now;
         else if (ctx instanceof Activity && now - homeResetAt < 15000) {
             reset = true;
@@ -661,18 +665,89 @@ public class HomeScreen extends FrameLayout {
     void startApp(String p) {
         Intent i = pm.getLeanbackLaunchIntentForPackage(p);
         if (i == null) i = pm.getLaunchIntentForPackage(p);
+        if (i == null) {
+            showCaption(L.t("Couldn't open that app"));
+            return;
+        }
+        View f = findFocus();
+        Tv.Card card = f instanceof FrameLayout && ((FrameLayout) f).getChildCount() > 0
+                && ((FrameLayout) f).getChildAt(0) instanceof Tv.Card ? (Tv.Card) ((FrameLayout) f).getChildAt(0) : null;
+        if (card != null && card.bitmap != null && isShown()) zoomOpen(card);
         try {
-            android.os.Bundle opts = null;
-            View f = findFocus();
-            if (ctx instanceof Activity && f instanceof FrameLayout && ((FrameLayout) f).getChildCount() > 0
-                    && ((FrameLayout) f).getChildAt(0) instanceof Tv.Card) {
-                View card = ((FrameLayout) f).getChildAt(0);
-                opts = android.app.ActivityOptions.makeScaleUpAnimation(card, 0, 0, card.getWidth(), card.getHeight()).toBundle();
-            }
-            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), opts);
+            ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            // The app fades in over the icon that has just filled the screen, instead of Fire OS's slide.
+            if (ctx instanceof Activity) ((Activity) ctx).overridePendingTransition(android.R.anim.fade_in, 0);
         } catch (Exception e) {
+            zoomDone();
             showCaption(L.t("Couldn't open that app"));
         }
+    }
+
+    // ---- App open and close, as on tvOS: the icon grows to fill the screen; coming back, it shrinks home ----
+    Tv.Card zoom; // the icon, full screen, while an app opens or closes
+    View zoomFrom; // the dock or grid icon it came from
+    long zoomAt;
+    static final int ZOOM_OPEN_MS = 380, ZOOM_CLOSE_MS = 340;
+
+    void zoomOpen(Tv.Card from) {
+        zoomDone();
+        zoomFrom = from;
+        zoomAt = System.currentTimeMillis();
+        zoom = new Tv.Card(ctx, px(24));
+        zoom.setBitmap(from.bitmap);
+        int[] at = new int[2], me = new int[2];
+        from.getLocationOnScreen(at);
+        getLocationOnScreen(me);
+        float w = from.getWidth() * from.getScaleX(), h = from.getHeight() * from.getScaleY();
+        float x = at[0] - me[0], y = at[1] - me[1];
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Math.round(w), Math.round(h));
+        lp.leftMargin = Math.round(x);
+        lp.topMargin = Math.round(y);
+        root.addView(zoom, lp);
+        zoom.setPivotX(0);
+        zoom.setPivotY(0);
+        zoom.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        zoom.animate().translationX(-x).translationY(-y).scaleX(screenW / w).scaleY(screenH / h)
+                .setDuration(ZOOM_OPEN_MS).setInterpolator(liftCurve).start();
+        base.animate().alpha(0f).scaleX(1.06f).scaleY(1.06f).setDuration(ZOOM_OPEN_MS).setInterpolator(liftCurve).start();
+        // Should the app never come up, don't leave the screen covered.
+        postDelayed(() -> { if (zoom != null && System.currentTimeMillis() - zoomAt > 7000) zoomClose(); }, 7500);
+    }
+
+    // Back from the app: the full-screen icon shrinks into its place on the dock while the home screen returns.
+    void zoomClose() {
+        if (zoom == null) return;
+        final View z = zoom;
+        z.animate().cancel();
+        View to = zoomFrom;
+        if (to != null && to.isAttachedToWindow() && isShown()) {
+            int[] at = new int[2], me = new int[2];
+            to.getLocationOnScreen(at);
+            getLocationOnScreen(me);
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) z.getLayoutParams();
+            float k = to.getWidth() * to.getScaleX() / z.getWidth();
+            z.animate().translationX(at[0] - me[0] - lp.leftMargin).translationY(at[1] - me[1] - lp.topMargin)
+                    .scaleX(k).scaleY(to.getHeight() * to.getScaleY() / z.getHeight()).alpha(0.0f)
+                    .setDuration(ZOOM_CLOSE_MS).setInterpolator(liftCurve).withEndAction(() -> root.removeView(z)).start();
+        } else {
+            z.animate().alpha(0).setDuration(200).withEndAction(() -> root.removeView(z)).start();
+        }
+        zoom = null;
+        zoomFrom = null;
+        base.animate().cancel();
+        base.setScaleX(1.06f);
+        base.setScaleY(1.06f);
+        base.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(ZOOM_CLOSE_MS).setInterpolator(liftCurve).start();
+    }
+
+    void zoomDone() {
+        if (zoom != null) root.removeView(zoom);
+        zoom = null;
+        zoomFrom = null;
+        base.animate().cancel();
+        base.setAlpha(1f);
+        base.setScaleX(1f);
+        base.setScaleY(1f);
     }
 
     // The dock's row. Android jumps a scroll view to the focused child; this glides instead, the way Apple TV's
