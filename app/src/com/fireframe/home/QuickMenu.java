@@ -134,10 +134,26 @@ final class QuickMenu {
         }
         dim.setAlpha(0f);
         dim.animate().alpha(1).setDuration(260).start();
-        dropTiles();
+        // tvOS 26 (measured): the tiles grow together out of the Control Center button, 0.55 -> 1 in ~425 ms.
+        ccGrid.setPivotX(ccGrid.getLayoutParams().width > 0 ? ccGrid.getLayoutParams().width : s.px(2 * TILE_W + 18));
+        ccGrid.setPivotY(0);
+        ccGrid.setScaleX(0.55f);
+        ccGrid.setScaleY(0.55f);
+        ccGrid.setAlpha(0f);
+        ccGrid.animate().scaleX(1).scaleY(1).setDuration(Motion.CC_OPEN_MS).setInterpolator(Motion.CC_OPEN).start();
+        ccGrid.animate().alpha(1).setDuration(130).start();
     }
 
-    // The tiles fall into place one after another from under the tabs.
+    // A tab switch: the new tiles slide 29 px in from the side of the tab that was chosen.
+    void slideTiles(int dir) {
+        for (int i = 0; i < ccGrid.getChildCount(); i++) {
+            View t = ccGrid.getChildAt(i);
+            t.setAlpha(0f);
+            t.setTranslationX(dir * s.px(29));
+            t.animate().alpha(1).translationX(0).setStartDelay(0).setDuration(Motion.CC_TAB_MS).setInterpolator(Motion.DECEL).start();
+        }
+    }
+
     void dropTiles() {
         for (int i = 0; i < ccGrid.getChildCount(); i++) {
             View t = ccGrid.getChildAt(i);
@@ -183,6 +199,7 @@ final class QuickMenu {
 
     void showTab(int i, boolean animate) {
         if (i == ccTab || ccGrid == null) return;
+        int prevTab = ccTab;
         ccTab = i;
         for (int k = 0; k < ccTabDiscs.length; k++) if (ccTabDiscs[k] != null) ccTabDiscs[k].setAlpha(k == i && k != 2 ? 1f : 0f);
         nightIcons.clear();
@@ -222,7 +239,7 @@ final class QuickMenu {
             ccToggle(HUD_AUDIO, "sounds", "Sounds");
             ccToggle(HUD_TUNE, "glass", "Glass");
         }
-        if (animate) dropTiles();
+        if (animate) slideTiles(i > prevTab ? 1 : -1);
     }
 
     // Pins a tile to a cell, so the big square and the pills beside it sit exactly as on tvOS.
@@ -264,7 +281,7 @@ final class QuickMenu {
         final View.OnFocusChangeListener look = t.getOnFocusChangeListener();
         t.setOnFocusChangeListener((v, has) -> {
             look.onFocusChange(v, has);
-            glass.animate().alpha(has ? 0f : 1f).setDuration(has ? 110 : 160).start();
+            glass.animate().alpha(has ? 0f : 1f).setDuration(has ? 0 : Motion.CC_UNFOCUS_MS).start();
         });
         t.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s.px(92), s.px(92));
@@ -316,7 +333,7 @@ final class QuickMenu {
         final View.OnFocusChangeListener look = t.getOnFocusChangeListener();
         t.setOnFocusChangeListener((v, has) -> {
             look.onFocusChange(v, has);
-            glass.animate().alpha(has ? 0f : 1f).setDuration(has ? 110 : 160).start();
+            glass.animate().alpha(has ? 0f : 1f).setDuration(has ? 0 : Motion.CC_UNFOCUS_MS).start();
         });
         t.setOnClickListener(v -> action.run());
         GridLayout.LayoutParams lp = new GridLayout.LayoutParams();

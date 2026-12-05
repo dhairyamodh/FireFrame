@@ -713,37 +713,27 @@ public class HomeScreen extends FrameLayout {
         zoom.setPivotX(0);
         zoom.setPivotY(0);
         zoom.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // tvOS 26 (measured): ~550 ms, no bounce, the home screen going soft behind it.
         zoom.animate().translationX(-x).translationY(-y).scaleX(screenW / w).scaleY(screenH / h)
-                .setDuration(ZOOM_OPEN_MS).setInterpolator(liftCurve).start();
-        base.animate().alpha(0f).scaleX(1.06f).scaleY(1.06f).setDuration(ZOOM_OPEN_MS).setInterpolator(liftCurve).start();
+                .setDuration(Motion.OPEN_MS).setInterpolator(Motion.OPEN).start();
+        base.animate().alpha(0f).setDuration(Motion.OPEN_MS).setInterpolator(Motion.OPEN).start();
         // Should the app never come up, don't leave the screen covered.
         postDelayed(() -> { if (zoom != null && System.currentTimeMillis() - zoomAt > 7000) zoomClose(); }, 7500);
     }
 
-    // Back from the app: the full-screen icon shrinks into its place on the dock while the home screen returns.
+    // Back from the app. tvOS 26 doesn't shrink the app back into its icon: it is a plain ~480 ms dissolve
+    // from the app to the home screen (measured from a recording).
     void zoomClose() {
         if (zoom == null) return;
         final View z = zoom;
         z.animate().cancel();
-        View to = zoomFrom;
-        if (to != null && to.isAttachedToWindow() && isShown()) {
-            int[] at = new int[2], me = new int[2];
-            to.getLocationOnScreen(at);
-            getLocationOnScreen(me);
-            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) z.getLayoutParams();
-            float k = to.getWidth() * to.getScaleX() / z.getWidth();
-            z.animate().translationX(at[0] - me[0] - lp.leftMargin).translationY(at[1] - me[1] - lp.topMargin)
-                    .scaleX(k).scaleY(to.getHeight() * to.getScaleY() / z.getHeight()).alpha(0.0f)
-                    .setDuration(ZOOM_CLOSE_MS).setInterpolator(liftCurve).withEndAction(() -> root.removeView(z)).start();
-        } else {
-            z.animate().alpha(0).setDuration(200).withEndAction(() -> root.removeView(z)).start();
-        }
+        z.animate().alpha(0).setDuration(Motion.CLOSE_MS).setInterpolator(null).withEndAction(() -> root.removeView(z)).start();
         zoom = null;
         zoomFrom = null;
         base.animate().cancel();
-        base.setScaleX(1.06f);
-        base.setScaleY(1.06f);
-        base.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(ZOOM_CLOSE_MS).setInterpolator(liftCurve).start();
+        base.setScaleX(1f);
+        base.setScaleY(1f);
+        base.animate().alpha(1f).setDuration(Motion.CLOSE_MS).setInterpolator(null).start();
     }
 
     void zoomDone() {
@@ -872,7 +862,7 @@ public class HomeScreen extends FrameLayout {
                 t.getLocationOnScreen(at);
                 Sounds.move(ctx, (at[0] + t.getWidth() / 2f) / screenW);
             }
-            float k = has ? 1.2f : 1f, z = has ? px(26) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
+            float k = has ? 1.21f : 1f, z = has ? px(26) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
             t.setTranslationZ(has ? px(2) : 0); // over its neighbours while it is bigger than its place
             card.animate().cancel();
             name.animate().cancel();
@@ -881,15 +871,18 @@ public class HomeScreen extends FrameLayout {
                 card.setScaleY(k);
                 card.setTranslationZ(z);
                 card.setGlow(has ? 1f : 0f);
-                card.stopSweep();
                 name.setAlpha(na);
                 name.setTranslationY(ny);
                 return;
             }
-            // tvOS: focus-in is quick and prominent, focus-out slower and softer, the old item trailing behind.
-            card.animate().scaleX(k).scaleY(k).translationZ(z).setDuration(has ? 240 : 340)
-                    .setInterpolator(liftCurve).start();
-            name.animate().alpha(na).translationY(ny).setDuration(has ? 240 : 120).setStartDelay(has ? 40 : 0).start();
+            // tvOS 26 (measured): focus-in is a quick spring with a small overshoot, focus-out a soft,
+            // bounce-free settle that starts on the same frame. The name doesn't slide: the new one fades in,
+            // the old one is gone at once.
+            card.animate().scaleX(k).scaleY(k).translationZ(z).setDuration(has ? Motion.FOCUS_MS : Motion.UNFOCUS_MS)
+                    .setInterpolator(has ? Motion.FOCUS : Motion.UNFOCUS).start();
+            name.setTranslationY(ny);
+            if (has) name.animate().alpha(na).setDuration(Motion.LABEL_MS).setInterpolator(ease).start();
+            else name.setAlpha(na);
             card.glowTo(has ? 1f : 0f);
         });
         return t;
@@ -1008,12 +1001,19 @@ public class HomeScreen extends FrameLayout {
                     t.setTranslationZ(has ? px(16) : 0);
                     return;
                 }
-                ObjectAnimator f = ObjectAnimator.ofInt(pill, "alpha", pill.getAlpha(), has ? 255 : 0);
-                f.setDuration(has ? 110 : 90);
-                f.start();
-                fading[0] = f;
+                // tvOS 26: the new item turns white at once; the old one lets go slowly in Control Center
+                // (~350 ms), quickly in a Settings list (~80 ms).
+                int out = lift >= 1.05f ? Motion.CC_UNFOCUS_MS : Motion.ROW_UNFOCUS_MS;
+                if (has) pill.setAlpha(255);
+                else {
+                    ObjectAnimator f = ObjectAnimator.ofInt(pill, "alpha", pill.getAlpha(), 0);
+                    f.setDuration(out);
+                    f.setInterpolator(Motion.DECEL);
+                    f.start();
+                    fading[0] = f;
+                }
                 t.animate().scaleX(has ? lift : 1).scaleY(has ? lift : 1).translationZ(has ? px(16) : 0)
-                        .setDuration(has ? 260 : 160).setInterpolator(has ? liftCurve : ease).start();
+                        .setDuration(has ? Motion.FOCUS_MS : out).setInterpolator(has ? Motion.FOCUS : Motion.DECEL).start();
                 return;
             }
             // The old highlight fades out quickly and the new one comes in just after, so two neighbours
@@ -1346,7 +1346,7 @@ public class HomeScreen extends FrameLayout {
     }
 
     // A full screen grid of apps: the app drawer, or the inside of a folder.
-    static final int DRAWER_MS = 420;
+    static final int DRAWER_MS = Motion.SCROLL_MS; // dock <-> grid, measured
 
     // All the apps, as on tvOS 26: the dock's row moves to the top and the other apps follow in rows of six,
     // the same size as on the dock, with no title; only the focused one shows its name.
@@ -1469,14 +1469,29 @@ public class HomeScreen extends FrameLayout {
             layer.setTranslationY(px(DOCK_Y - 110)); // the grid rises in step with the home screen above it
             layer.setAlpha(1f);
             // tvOS: the whole home screen scrolls up; the dock's band comes to rest at the top, the grid follows.
-            base.animate().translationY(-px(DOCK_Y - 110)).setDuration(DRAWER_MS).setInterpolator(liftCurve).start();
+            base.animate().translationY(-px(DOCK_Y - 110)).setDuration(DRAWER_MS).setInterpolator(Motion.SCROLL).start();
             backdrop.animate().alpha(1f).setDuration(DRAWER_MS).start();
             peekRow.animate().alpha(0f).setDuration(160).start();
         } else {
             layer.setScaleX(1.04f);
             layer.setScaleY(1.04f);
         }
-        layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? liftCurve : glide)
+        final ViewGroup prev = layers.size() >= 2 ? layers.get(layers.size() - 2) : null;
+        if (!slide && prev != null && prev != drawerLayer && prev != hud.hudLayer) {
+            // A page opened from a page (Settings): tvOS 26 slides the old one 75 px left as it fades out in
+            // ~135 ms, and the new one comes in from 126 px right on a soft spring.
+            layer.setScaleX(1f);
+            layer.setScaleY(1f);
+            layer.setTranslationX(px(126));
+            prev.animate().cancel();
+            prev.animate().translationX(-px(75)).alpha(0f).setDuration(Motion.PUSH_OUT_MS).setInterpolator(ease).start();
+            layer.animate().alpha(1).setDuration(200).setInterpolator(ease).start();
+            layer.animate().translationX(0).setDuration(Motion.PUSH_IN_MS).setInterpolator(Motion.PUSH)
+                    .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
+            if (focus != null) focus.requestFocus();
+            return;
+        }
+        layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? Motion.SCROLL : glide)
                 .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         if (focus != null) focus.requestFocus();
     }
@@ -1494,7 +1509,7 @@ public class HomeScreen extends FrameLayout {
             base.animate().cancel();
             backdrop.animate().cancel();
             if (animate) {
-                base.animate().translationY(0).alpha(1).setDuration(DRAWER_MS).setInterpolator(liftCurve).start();
+                base.animate().translationY(0).alpha(1).setDuration(DRAWER_MS).setInterpolator(Motion.SCROLL).start();
                 backdrop.animate().alpha(0f).setDuration(DRAWER_MS).start();
                 peekRow.animate().alpha(1f).setStartDelay(120).setDuration(200).start();
             } else { base.setTranslationY(0); base.setAlpha(1); backdrop.setAlpha(0f); peekRow.setAlpha(1f); }
@@ -1506,12 +1521,24 @@ public class HomeScreen extends FrameLayout {
             if (ctx instanceof HomeService) HomeService.hudClosed(-1);
         }
         layer.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS); // it is on its way out
-        if (animate) {
+        final ViewGroup under = layers.isEmpty() ? null : layers.get(layers.size() - 1);
+        boolean pop = !slide && !still && under != null && under.getTranslationX() != 0;
+        if (under != null && !animate) { under.animate().cancel(); under.setTranslationX(0); under.setAlpha(1f); }
+        if (animate && pop) {
+            // Back: the mirror of the push. This page leaves to the right, the one under it returns from the left.
+            Sounds.back(ctx);
+            layer.animate().cancel();
+            layer.animate().translationX(px(82)).alpha(0f).setDuration(Motion.PUSH_OUT_MS).setInterpolator(ease)
+                    .withEndAction(() -> root.removeView(layer)).start();
+            under.animate().cancel();
+            under.setTranslationX(-px(97));
+            under.animate().translationX(0).alpha(1f).setDuration(Motion.PUSH_IN_MS).setInterpolator(Motion.PUSH).start();
+        } else if (animate) {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             layer.animate().cancel();
             layer.animate().alpha(slide ? 1 : 0).translationY(slide ? px(DOCK_Y - 110) : 0).scaleX(slide || still ? 1 : 1.03f).scaleY(slide || still ? 1 : 1.03f)
-                    .setDuration(slide ? DRAWER_MS : 180).setInterpolator(slide ? liftCurve : glide).withEndAction(() -> root.removeView(layer)).start();
+                    .setDuration(slide ? DRAWER_MS : still ? Motion.CC_CLOSE_MS : 180).setInterpolator(slide ? Motion.SCROLL : glide).withEndAction(() -> root.removeView(layer)).start();
         } else {
             root.removeView(layer);
         }
