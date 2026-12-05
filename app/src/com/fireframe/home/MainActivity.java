@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
         screen = new HomeScreen(this);
         screen.applyExtras(getIntent());
         setContentView(screen);
+        getWindow().setBackgroundDrawable(null); // the wallpaper covers it all: no full-screen black under it to draw every frame
     }
 
     @Override

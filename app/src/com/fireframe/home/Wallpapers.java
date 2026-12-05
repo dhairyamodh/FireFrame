@@ -122,6 +122,24 @@ final class Wallpapers {
         return key;
     }
 
+    // The photo cropped and scaled once to exactly the screen, so each frame draws it 1:1 rather than
+    // scaling a picture up to twice the screen's size on a Fire TV Stick's small GPU.
+    Bitmap fitScreen(Bitmap b) {
+        if (b == null || (b.getWidth() == s.screenW && b.getHeight() == s.screenH)) return b;
+        try {
+            Bitmap out = Bitmap.createBitmap(s.screenW, s.screenH, Bitmap.Config.ARGB_8888);
+            float k = Math.max((float) s.screenW / b.getWidth(), (float) s.screenH / b.getHeight());
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setScale(k, k);
+            m.postTranslate((s.screenW - b.getWidth() * k) / 2, (s.screenH - b.getHeight() * k) / 2);
+            new android.graphics.Canvas(out).drawBitmap(b, m, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+            b.recycle();
+            return out;
+        } catch (OutOfMemoryError e) {
+            return b;
+        }
+    }
+
     // A small copy for the picker's grid, decoded at about the size it is shown.
     Bitmap thumb(String key, int width) {
         try {
@@ -210,6 +228,7 @@ final class Wallpapers {
         new Thread(() -> {
             Bitmap b = decode(key);
             if (b == null) b = decode(WALLPAPERS[0][0]);
+            b = fitScreen(b);
             final Bitmap photo = b, soft = blurred(b), light = blurred(b, 480, 1, 2);
             s.post(() -> {
                 cachedKey = key;

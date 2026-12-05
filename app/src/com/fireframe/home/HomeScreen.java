@@ -862,7 +862,7 @@ public class HomeScreen extends FrameLayout {
                 t.getLocationOnScreen(at);
                 Sounds.move(ctx, (at[0] + t.getWidth() / 2f) / screenW);
             }
-            float k = has ? 1.21f : 1f, z = has ? px(26) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
+            float k = has ? 1.21f : 1f, z = has ? px(14) : 0, ny = has ? px(9) : 0, na = has ? 1f : rest;
             t.setTranslationZ(has ? px(2) : 0); // over its neighbours while it is bigger than its place
             card.animate().cancel();
             name.animate().cancel();
