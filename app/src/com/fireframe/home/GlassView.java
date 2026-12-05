@@ -26,6 +26,12 @@ final class GlassView extends FrameLayout {
     final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG), rim = new Paint(Paint.ANTI_ALIAS_FLAG);
     int sheenH;
 
+    boolean light; // the dock: a light frost that keeps the photo behind it recognisable
+    GlassView light() {
+        light = true;
+        return this;
+    }
+
     GlassView liquid() {
         liquid = true;
         rim.setStyle(Paint.Style.STROKE);
@@ -62,16 +68,17 @@ final class GlassView extends FrameLayout {
     @Override
     protected void onDraw(Canvas c) {
         rect.set(0, 0, getWidth(), getHeight());
-        if (s.wall.blur != null) {
-            if (shaderFor != s.wall.blur) {
-                photo.setShader(new BitmapShader(s.wall.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
-                shaderFor = s.wall.blur;
+        Bitmap bg = light && s.wall.frost != null ? s.wall.frost : s.wall.blur;
+        if (bg != null) {
+            if (shaderFor != bg) {
+                photo.setShader(new BitmapShader(bg, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                shaderFor = bg;
             }
             // Same centre-crop as the wallpaper, shifted to this view's place on screen.
-            float k = Math.max((float) s.screenW / s.wall.blur.getWidth(), (float) s.screenH / s.wall.blur.getHeight());
+            float k = Math.max((float) s.screenW / bg.getWidth(), (float) s.screenH / bg.getHeight());
             getLocationInWindow(loc);
             m.setScale(k, k);
-            m.postTranslate((s.screenW - s.wall.blur.getWidth() * k) / 2 - loc[0], (s.screenH - s.wall.blur.getHeight() * k) / 2 - loc[1]);
+            m.postTranslate((s.screenW - bg.getWidth() * k) / 2 - loc[0], (s.screenH - bg.getHeight() * k) / 2 - loc[1]);
             photo.getShader().setLocalMatrix(m);
             c.drawRoundRect(rect, radius, radius, photo);
         }

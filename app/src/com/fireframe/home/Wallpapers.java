@@ -29,14 +29,14 @@ final class Wallpapers {
     static final String PHOTO = "photo:"; // a photo from the slideshow folder, by file name
     static final String DAILY = "daily:"; // the picture of the day: "daily:wiki" or "daily:nasa"
 
-    Bitmap blur;
+    Bitmap blur, frost; // heavy blur for menus; a light one for the dock, as tvOS 26's dock barely blurs
     String shownWallpaper;
     static int photoVersion; // bumped when fireframe.sh wallpaper sends a new photo
     int seenPhotoVersion;
 
     // The wallpaper and its blur, shared by the app and the overlay so they're decoded once.
     static String cachedKey;
-    static Bitmap cachedPhoto, cachedBlur;
+    static Bitmap cachedPhoto, cachedBlur, cachedFrost;
 
     final HomeScreen s;
 
@@ -164,19 +164,22 @@ final class Wallpapers {
         if (key.equals(cachedKey) && cachedPhoto != null) {
             setPhoto(cachedPhoto);
             blur = cachedBlur;
+            frost = cachedFrost;
             invalidateGlass(s.root);
             return;
         }
         new Thread(() -> {
             Bitmap b = decode(key);
             if (b == null) b = decode(WALLPAPERS[0][0]);
-            final Bitmap photo = b, soft = blurred(b);
+            final Bitmap photo = b, soft = blurred(b), light = blurred(b, 480, 1, 2);
             s.post(() -> {
                 cachedKey = key;
                 cachedPhoto = photo;
                 cachedBlur = soft;
+                cachedFrost = light;
                 setPhoto(photo);
                 blur = soft;
+                frost = light;
                 s.root.invalidate();
                 invalidateGlass(s.root);
             });
@@ -231,15 +234,17 @@ final class Wallpapers {
     }
 
     // The frosted glass: the photo shrunk to 96 pixels wide and box-blurred. Drawn stretched, it reads as blur.
-    static Bitmap blurred(Bitmap b) {
-        int w = 96, h = Math.max(1, Math.round(96f * b.getHeight() / b.getWidth()));
-        Bitmap mid = Bitmap.createScaledBitmap(b, w * 4, h * 4, true);
+    static Bitmap blurred(Bitmap b) { return blurred(b, 96, 3, 3); }
+
+    static Bitmap blurred(Bitmap b, int w, int r, int passes) {
+        int h = Math.max(1, Math.round((float) w * b.getHeight() / b.getWidth()));
+        Bitmap mid = w * 4 < b.getWidth() ? Bitmap.createScaledBitmap(b, w * 4, h * 4, true) : b;
         Bitmap small = Bitmap.createScaledBitmap(mid, w, h, true);
         int[] a = new int[w * h], t = new int[w * h];
         small.getPixels(a, 0, w, 0, 0, w, h);
-        for (int i = 0; i < 3; i++) {
-            boxPass(a, t, h, w, w, 1, 3);
-            boxPass(t, a, w, h, 1, w, 3);
+        for (int i = 0; i < passes; i++) {
+            boxPass(a, t, h, w, w, 1, r);
+            boxPass(t, a, w, h, 1, w, r);
         }
         return Bitmap.createBitmap(a, w, h, Bitmap.Config.ARGB_8888);
     }

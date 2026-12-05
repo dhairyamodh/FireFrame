@@ -257,7 +257,7 @@ public class HomeScreen extends FrameLayout {
         base.addView(moveHint, at(0, 1020, 1920, -2));
 
         // The dock: a frosted glass bar, its apps scrolling sideways inside it.
-        glass = new GlassView(this, 70, look.glassTint()).liquid(); // tvOS 26's dock: ~70 px corners
+        glass = new GlassView(this, 70, look.glassTint()).liquid().light(); // tvOS 26's dock: ~70 px corners
         HorizontalScrollView scroller = new DockScroller(ctx);
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -277,7 +277,7 @@ public class HomeScreen extends FrameLayout {
 
         peekRow = new LinearLayout(ctx);
         peekRow.setClipChildren(false);
-        base.addView(peekRow, at(60, 1046, -2, cardH(tileW())));
+        base.addView(peekRow, at(60, 1042, -2, cardH(tileW())));
 
         wall.showWallpaper(wall.wallpaperKey());
         buildDock();
@@ -525,7 +525,7 @@ public class HomeScreen extends FrameLayout {
         int n = 0;
         for (String p : apps.keySet()) {
             if (dock.contains(p)) continue;
-            if (n++ == 7) break;
+            if (n++ == 6) break; // a row of six, inside the margins like the dock
             Tv.Card c = new Tv.Card(ctx, px(19));
             c.setBitmap(Tv.art(this, p, px(cardW(tileW())), px(cardH(tileW()))));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(cardW(tileW())), px(cardH(tileW())));
@@ -564,13 +564,16 @@ public class HomeScreen extends FrameLayout {
 
     // Where a dock for this many tiles sits, in the 1920x1080 layout: the full width, or with "Dynamic dock" on,
     // centred and only as wide as its tiles. The quick menu uses it too, so both docks are the same size.
+    // High enough that a focused app's name, below the glass, clears the next row peeking at the bottom.
+    static final int DOCK_Y = 744;
+
     int[] dockBox(int tiles) {
         int h = tileH() + 30;
         if (dockFit()) {
             int w = Math.min(1826, Math.max(1, tiles) * tileW() + 28);
-            return new int[] {(1920 - w) / 2, 784, w, h};
+            return new int[] {(1920 - w) / 2, DOCK_Y, w, h};
         }
-        return new int[] {80 - 20 - 14, 784, 1920 + 60, h}; // first icon at the 80 px margin; runs on past the right edge
+        return new int[] {80 - 20 - 14, DOCK_Y, 1920 - 2 * (80 - 20 - 14), h}; // icons from the 80 px margin to the right one
     }
 
     // The dock's place. A change of width glides smoothly, always around the centre.
