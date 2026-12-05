@@ -1580,11 +1580,12 @@ public class HomeScreen extends FrameLayout {
                 c.setAlpha(1f);
                 continue;
             }
+            float rest = "title".equals(c.getTag()) ? 0.5f : 1f; // a page title rests in soft grey
             c.setTranslationX(fromX);
-            c.setAlpha(fromA);
+            c.setAlpha(fromA * rest);
             c.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             final boolean last = c == lastMoving;
-            c.animate().translationX(toX).alpha(toA).setDuration(ms).setInterpolator(curve).withEndAction(() -> {
+            c.animate().translationX(toX).alpha(toA * rest).setDuration(ms).setInterpolator(curve).withEndAction(() -> {
                 c.setLayerType(View.LAYER_TYPE_NONE, null);
                 if (last && end != null) end.run();
             }).start();
