@@ -53,7 +53,7 @@ final class HudIcon extends View {
         line.setStrokeJoin(Paint.Join.ROUND);
         line.setColor(0xFFFFFFFF);
         String name = kind == QuickMenu.HUD_APPS ? "apps" : kind == QuickMenu.HUD_SETTINGS ? "settings"
-                : kind == QuickMenu.HUD_IMAGE ? "wallpaper" : kind == QuickMenu.HUD_WIFI ? "wifi"
+                : kind == QuickMenu.HUD_IMAGE ? "wallpaper" : kind == QuickMenu.HUD_WIFI ? "wifi" : kind == QuickMenu.HUD_WIFI_OFF ? "wifi_off"
                 : kind == QuickMenu.HUD_SLEEP ? "dark_mode" : kind == QuickMenu.HUD_REMOTE ? "settings_remote"
                 : kind == QuickMenu.HUD_PROFILE ? "person" : kind == QuickMenu.HUD_POWER ? "power"
                 : kind == QuickMenu.HUD_AUDIO ? "volume" : kind == QuickMenu.HUD_CONTROLS ? "toggle_on"

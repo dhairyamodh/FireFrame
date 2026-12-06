@@ -26,7 +26,7 @@ final class QuickMenu {
 
     static final int HUD_PROFILE = 0, HUD_APPS = 1, HUD_SLEEP = 2, HUD_MIRROR = 3, HUD_SETTINGS = 4;
     // Only drawn here, never sent to Amazon's menu: Control Center's own controls.
-    static final int HUD_CONTROLS = 10, HUD_WIFI = 11, HUD_REMOTE = 12, HUD_IMAGE = 13;
+    static final int HUD_CONTROLS = 10, HUD_WIFI = 11, HUD_REMOTE = 12, HUD_IMAGE = 13, HUD_WIFI_OFF = 18;
     ViewGroup hudLayer;
 
     // A Control Center tile, as in tvOS: a small dark rounded rectangle, the icon on the left and the name
@@ -226,7 +226,9 @@ final class QuickMenu {
             });
             place(power, 0, 0, 2);
             bigTile(power);
-            place(cc(HUD_WIFI, "Wi-Fi", wifiName(), () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); }), 0, 1, 1);
+            int net = Net.state(s.ctx);
+            place(cc(net == Net.ONLINE ? HUD_WIFI : HUD_WIFI_OFF, "Wi-Fi",
+                    net == Net.ONLINE ? wifiName() : L.t(Net.label(net)), () -> { s.closeLayer(false); s.settings.openSystem("sys_network", from); }), 0, 1, 1);
             place(cc(HUD_SLEEP, "Night Mode", null, () -> {
                 if ("off".equals(s.prefs.getString("night", "off"))) s.prefs.edit().putString("night", "manual").apply();
                 s.look.toggleNight();

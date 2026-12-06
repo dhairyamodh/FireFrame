@@ -227,6 +227,21 @@ public class HomeScreen extends FrameLayout {
         pillRow.setGravity(Gravity.CENTER_VERTICAL);
         pillRow.setPadding(px(24), 0, px(6), 0);
         pillRow.setClipChildren(false);
+        // No network: a struck-through Wi-Fi sign and a word, before the time, as Fire OS's own home tells it.
+        netBadge = new LinearLayout(ctx);
+        netBadge.setGravity(Gravity.CENTER_VERTICAL);
+        netBadge.setVisibility(View.GONE);
+        netIcon = new HudIcon(this, QuickMenu.HUD_WIFI_OFF);
+        netBadge.addView(netIcon, new LinearLayout.LayoutParams(px(30), px(30)));
+        netText = new TextView(ctx);
+        style(netText, 24, medium);
+        netText.setAlpha(0.75f);
+        LinearLayout.LayoutParams ntp = new LinearLayout.LayoutParams(-2, -2);
+        ntp.leftMargin = px(10);
+        netBadge.addView(netText, ntp);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-2, -2);
+        nlp.rightMargin = px(20);
+        pillRow.addView(netBadge, nlp);
         clock = new TextView(ctx);
         style(clock, 28, medium);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
@@ -311,6 +326,8 @@ public class HomeScreen extends FrameLayout {
         time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         ctx.registerReceiver(timeChanged, time);
         tick.run();
+        netWatch = Net.watch(ctx, netCheck);
+        netCheck.run();
     }
 
     @Override
@@ -318,6 +335,9 @@ public class HomeScreen extends FrameLayout {
         ctx.unregisterReceiver(packagesChanged);
         ctx.unregisterReceiver(timeChanged);
         removeCallbacks(tick);
+        Net.unwatch(ctx, netWatch);
+        netWatch = null;
+        removeCallbacks(netShow);
         move.cancelMoveQuiet();
         super.onDetachedFromWindow();
     }
@@ -373,6 +393,32 @@ public class HomeScreen extends FrameLayout {
     View nightScrim, moonBtn, imageBtn, gridBtn, settingsBtn;
     GlassView statusPill, backdrop;
     View statusRow;
+    LinearLayout netBadge;
+    HudIcon netIcon;
+    TextView netText;
+    android.net.ConnectivityManager.NetworkCallback netWatch;
+    int netShown = -1;
+
+    // Shows or hides the no-network sign. A short loss (a router hiccup, the moment after boot) waits 3 s before it
+    // shows, so the capsule doesn't flicker; coming back online hides it at once.
+    final Runnable netCheck = new Runnable() {
+        @Override public void run() {
+            int st = Net.state(ctx);
+            if (st == netShown || netBadge == null) return;
+            removeCallbacks(netShow);
+            if (st == Net.ONLINE) applyNet(st);
+            else postDelayed(netShow, 3000);
+        }
+    };
+    final Runnable netShow = () -> applyNet(Net.state(ctx));
+
+    void applyNet(int st) {
+        if (netBadge == null) return;
+        netShown = st;
+        String label = Net.label(st);
+        netBadge.setVisibility(label == null ? View.GONE : View.VISIBLE);
+        if (label != null) netText.setText(L.t(label));
+    }
 
     // Control Center takes over the capsule: its glass fades and its contents give way to Control Center's row.
     android.animation.ObjectAnimator statusFade;
