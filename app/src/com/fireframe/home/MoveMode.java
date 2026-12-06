@@ -71,10 +71,13 @@ final class MoveMode {
         }
     }
 
+    int startIndex; // where the tile was picked up: Back puts the focus back there
+
     void startMove(View tile) {
         int i = s.dockRow.indexOfChild(tile);
         if (moving != null || !s.layers.isEmpty() || i < 0 || i >= s.dock.size()) return;
         moving = tile;
+        startIndex = i;
         lastPassed = null;
         freshCenter = false;
         menuIndex = -1;
@@ -308,6 +311,13 @@ final class MoveMode {
             s.seenDockVersion = HomeScreen.dockVersion;
         } else {
             s.buildDock();
+            // The rebuilt dock kept the focus on the slot the tile had reached; put it back on the app, and scroll
+            // to it once the new tiles are laid out (before that they all claim to be at the left edge).
+            if (startIndex < s.dockRow.getChildCount()) {
+                final View back = s.dockRow.getChildAt(startIndex);
+                back.requestFocus();
+                afterLayout(() -> s.dockScroller.reveal(back));
+            }
         }
     }
 
