@@ -52,6 +52,7 @@ public class Dream extends DreamService {
         final Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Matrix m = new Matrix(), bm = new Matrix();
         final Path digits = new Path();
         final RectF bounds = new RectF();
@@ -79,9 +80,8 @@ public class Dream extends DreamService {
             }
             text.setTypeface(face);
             text.setTextAlign(Paint.Align.LEFT);
-            tint.setColor(0xB8F2F6FF); // a cool white, mostly opaque: bright glass, the picture only softly through it
+            tint.setColor(0x33FFFFFF); // a light white wash over the frost, as on the dock
             rim.setStyle(Paint.Style.STROKE);
-            rim.setColor(0x59FFFFFF);
         }
 
         @Override
@@ -112,7 +112,7 @@ public class Dream extends DreamService {
                     s.pic = null;
                 }
                 if (s.pic == null) { main.post(this::advance); return; }
-                s.blur = Wallpapers.blurred(s.pic, 160, 4, 3);
+                s.blur = Wallpapers.blurred(s.pic, 480, 1, 2); // the dock's light frost: the picture stays recognisable
                 s.pic.prepareToDraw();
                 s.dir = next % 4;
                 main.post(() -> {
@@ -132,12 +132,13 @@ public class Dream extends DreamService {
             if (s.blur != null) s.blur.recycle();
         }
 
-        // A slow Ken Burns drift: 1.0 -> 1.08 over the picture's time, panning a little one way or another.
+        // A slow drift: 1.0 -> 1.03 over the picture's time, panning a little. Kept small: the pictures are screen-sized,
+        // and every bit of zoom softens them.
         void place(Slide s, long now, Matrix out) {
             float w = getWidth(), h = getHeight();
             float t = Math.min(1f, (now - s.start) / (float) (SHOW_MS + FADE_MS));
             float base = Math.max(w / s.pic.getWidth(), h / s.pic.getHeight());
-            float k = base * (1f + 0.08f * t);
+            float k = base * (1f + 0.03f * t);
             float sw = s.pic.getWidth() * k, sh = s.pic.getHeight() * k;
             float px = (s.dir & 1) == 0 ? t : 1 - t, py = (s.dir & 2) == 0 ? t : 1 - t;
             out.setScale(k, k);
@@ -181,7 +182,13 @@ public class Dream extends DreamService {
                 digits.op(digits, Path.Op.UNION); // a variable font's glyphs overlap themselves: one outline, or the rim shows the seams
                 digits.computeBounds(bounds, true);
                 digits.offset((w - bounds.width()) / 2f - bounds.left, h * 0.55f - bounds.centerY());
-                rim.setStrokeWidth(Math.max(1.5f, h / 720f));
+                // The dock's liquid glass, at the clock's size: a sheen over the top half and a rim of light that is
+                // brightest along the top edges and catches again at the bottom.
+                float top = bounds.top + (h * 0.55f - bounds.centerY()), bh = bounds.height();
+                sheen.setShader(new android.graphics.LinearGradient(0, top, 0, top + bh * 0.55f, 0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+                rim.setShader(new android.graphics.LinearGradient(0, top, 0, top + bh, new int[] {0xC0FFFFFF, 0x50FFFFFF, 0x1AFFFFFF, 0x60FFFFFF},
+                        new float[] {0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
+                rim.setStrokeWidth(Math.max(2f, h / 360f));
             }
             Slide s = cur;
             // the blur is a small picture: scale it up onto exactly the place the photo is drawn
@@ -192,6 +199,7 @@ public class Dream extends DreamService {
             glass.setShader(s.shader);
             c.drawPath(digits, glass);
             c.drawPath(digits, tint);
+            c.drawPath(digits, sheen);
             c.drawPath(digits, rim);
         }
     }
