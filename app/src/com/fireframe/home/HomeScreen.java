@@ -410,7 +410,9 @@ public class HomeScreen extends FrameLayout {
             else postDelayed(netShow, 3000);
         }
     };
-    final Runnable netShow = () -> applyNet(Net.state(ctx));
+    final Runnable netShow = new Runnable() {
+        @Override public void run() { applyNet(Net.state(ctx)); }
+    };
 
     void applyNet(int st) {
         if (netBadge == null) return;
