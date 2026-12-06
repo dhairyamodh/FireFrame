@@ -1290,8 +1290,14 @@ public class HomeScreen extends FrameLayout {
             final int w = px(cardW(tileW())), h = px(cardH(tileW()));
             WARM.execute(() -> {
                 for (String p : apps) {
+                    if (Tv.ART.containsKey(p + "|" + w + "x" + h)) continue;
                     final Bitmap b = Tv.art(HomeScreen.this, p, w, h);
                     post(b::prepareToDraw);
+                    try {
+                        Thread.sleep(60); // a little at a time, so it never competes with something moving on screen
+                    } catch (InterruptedException e) {
+                        return;
+                    }
                 }
             });
             picker.warmUp();
