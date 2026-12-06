@@ -25,7 +25,7 @@ import java.util.Collections;
 import java.util.List;
 
 // The screensaver, in the spirit of tvOS 26: one of the wallpapers drifts slowly (a gentle zoom and pan), and a
-// large clock of frosted glass floats over it, the picture showing softly through its digits. Every 40 s the next
+// large clock of frosted glass floats over it, the picture showing softly through its digits. Every 40 s (a setting) the next
 // picture fades in. Any key ends it. Made here, not Apple's: our own pictures and a free rounded font (Quicksand, OFL).
 public class Dream extends DreamService {
     @Override
@@ -44,7 +44,9 @@ public class Dream extends DreamService {
     }
 
     static final class Saver extends View {
-        static final long SHOW_MS = 40000, FADE_MS = 2500;
+        static final long FADE_MS = 2500;
+        final long SHOW_MS; // Settings > Screensaver > Change every
+        final boolean clock; // Settings > Screensaver > Clock
         final Handler main = new Handler(Looper.getMainLooper());
         final List<String> keys = new ArrayList<>();
         final Paint photo = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -70,7 +72,14 @@ public class Dream extends DreamService {
 
         Saver(Context c) {
             super(c);
-            for (String[] w : Wallpapers.WALLPAPERS) keys.add(w[0]);
+            android.content.SharedPreferences p = c.getSharedPreferences("fireframe", Context.MODE_PRIVATE);
+            String pics = p.getString("saver_pics", "all");
+            for (String[] w : Wallpapers.WALLPAPERS) if (pics.equals("all") || pics.equals(w[2])) keys.add(w[0]);
+            if (keys.isEmpty()) for (String[] w : Wallpapers.WALLPAPERS) keys.add(w[0]);
+            long every;
+            try { every = Long.parseLong(p.getString("saver_every", "40")) * 1000; } catch (Exception e) { every = 40000; }
+            SHOW_MS = every;
+            clock = !"off".equals(p.getString("saver_clock", "on"));
             Collections.shuffle(keys);
             Typeface face;
             try {
@@ -165,7 +174,7 @@ public class Dream extends DreamService {
             if (prev != null && fade < 1f) drawSlide(c, prev, now, 1f);
             drawSlide(c, cur, now, fade);
             if (fade >= 1f && prev != null) { recycle(prev); prev = null; }
-            drawClock(c, now, fade);
+            if (clock) drawClock(c, now, fade);
             if (running) postInvalidateOnAnimation();
         }
 

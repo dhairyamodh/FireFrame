@@ -88,7 +88,14 @@ final class SettingsPages {
         new Setting("bg_source", "Wallpaper source", "all", new String[] {"all", "builtin", "photos", "wiki", "nasa"},
                 new String[] {"All", "Built-in", "My photos", "Wikimedia daily", "NASA daily"}),
         new Setting("slide", "Slideshow", "0", SLIDE_VALUES, new String[] {"Off", "1 min", "5 min", "15 min", "1 hour"}),
-        new Setting("saver_preview", "Preview screensaver", "", null, null), // not a value: OK shows it
+    };
+    static final Setting[] SAVER_SETTINGS = {
+        new Setting("saver_pics", "Pictures", "all", new String[] {"all", "Nature", "Space", "Aurora", "Earth"},
+                new String[] {"All", "Nature", "Space", "Aurora and Night", "Earth"}),
+        new Setting("saver_every", "Change every", "40", new String[] {"20", "40", "60", "180"}, new String[] {"20 sec", "40 sec", "1 min", "3 min"}),
+        new Setting("saver_clock", "Clock", "on", new String[] {"on", "off"}, OFF_ON_SHOWN_REV),
+        new Setting("saver_after", "Start after", "10", new String[] {"5", "10", "15", "30"}, new String[] {"5 min", "10 min", "15 min", "30 min"}),
+        new Setting("saver_preview", "Preview", "", null, null), // not a value: OK shows it
     };
     static final Setting[] NIGHT_SETTINGS = {
         new Setting("night", "Night mode", "off", new String[] {"off", "manual", "schedule"}, new String[] {"Off", "Manual", "Schedule"}),
@@ -125,6 +132,7 @@ final class SettingsPages {
         new Setting("Weather", WEATHER_SETTINGS),
         header("Appearance"),
         new Setting("Background", BACKGROUND_SETTINGS),
+        new Setting("Screensaver", SAVER_SETTINGS),
         new Setting("Night mode", NIGHT_SETTINGS),
         new Setting("Dock and apps", DOCK_SETTINGS),
         header("System"),
@@ -392,6 +400,16 @@ final class SettingsPages {
             if (HomeService.running != null && HomeService.running.overlay != null) HomeService.running.overlay.look.applyNight();
         }
         if (st.key.equals("bg_source")) s.wall.newSource();
+        if (st.key.equals("saver_after")) {
+            // The screensaver starts when Fire OS's own timeout runs out; changing it needs "modify system settings",
+            // granted once with adb (appops set com.fireframe.home WRITE_SETTINGS allow).
+            try {
+                android.provider.Settings.System.putInt(s.ctx.getContentResolver(), android.provider.Settings.System.SCREEN_OFF_TIMEOUT,
+                        Integer.parseInt(next) * 60000);
+            } catch (Exception e) {
+                s.showCaption(L.t("FireFrame may not change the screensaver time. Allow it once with adb: appops set com.fireframe.home WRITE_SETTINGS allow"));
+            }
+        }
         s.tick.run();
     }
 
