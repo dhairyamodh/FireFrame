@@ -126,11 +126,44 @@ final class Tv {
         Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
         BitmapShader sh = new BitmapShader(fit, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
         Matrix m = new Matrix();
-        m.setTranslate((w - dw) / 2f, (h - dh) / 2f);
+        float[] off = logoOffset(fit);
+        m.setTranslate((w - dw) / 2f + off[0], (h - dh) / 2f + off[1]);
         sh.setLocalMatrix(m);
         p.setShader(sh);
         c.drawRect(0, 0, w, h, p);
         fit.recycle();
+    }
+
+    // Some banners are a logo on a plain field but not centred on it (Spotify's sits to the right). If the four
+    // corners share one colour, find the logo (everything clearly different from that colour) and return the shift
+    // that centres it. Photos and gradients, whose corners differ or whose content fills the banner, stay as they are.
+    static float[] logoOffset(Bitmap b) {
+        float[] none = {0, 0};
+        int w = b.getWidth(), h = b.getHeight();
+        if (w < 8 || h < 8) return none;
+        int bg = b.getPixel(1, 1);
+        int[] corners = {b.getPixel(w - 2, 1), b.getPixel(1, h - 2), b.getPixel(w - 2, h - 2)};
+        for (int c : corners) if (dist(c, bg) > 40) return none;
+        int[] px = new int[w * h];
+        b.getPixels(px, 0, w, 0, 0, w, h);
+        int l = w, r = -1, t = h, btm = -1;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                if (dist(px[y * w + x], bg) > 60) {
+                    if (x < l) l = x;
+                    if (x > r) r = x;
+                    if (y < t) t = y;
+                    if (y > btm) btm = y;
+                }
+            }
+        }
+        if (r < 0 || r - l > w * 0.92f) return none; // nothing found, or it fills the banner
+        return new float[] {(w - 1) / 2f - (l + r) / 2f, (h - 1) / 2f - (t + btm) / 2f};
+    }
+
+    static int dist(int a, int b) {
+        return Math.abs(((a >> 16) & 255) - ((b >> 16) & 255)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255))
+                + Math.abs((a & 255) - (b & 255));
     }
 
     // Scales d to cover w x h, keeping its proportions, centred.
