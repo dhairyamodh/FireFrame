@@ -33,6 +33,7 @@ final class WallpaperPicker {
 
     // Decoded thumbnails of the built-in pictures (they never change), kept so the picker opens with them in
     // place. Photos and pictures of the day can change under the same key, so those are loaded each time.
+    static final int KEEP = 9; // thumbnails kept in memory between visits: the first three rows
     static final Map<String, Bitmap> THUMBS = new java.util.concurrent.ConcurrentHashMap<>();
 
     static boolean keep(String key) {
@@ -40,7 +41,10 @@ final class WallpaperPicker {
     }
 
     void warmUp() {
-        final List<String> all = new ArrayList<>(keys("all"));
+        // Only the first rows, the ones on screen as the picker opens: all 37 thumbnails were 12 MB that Fire OS
+        // swapped out while an app ran, and paging them back in made the home screen stutter after Home.
+        List<String> k = keys("all");
+        final List<String> all = new ArrayList<>(k.subList(0, Math.min(KEEP, k.size())));
         LOADER.execute(() -> {
             for (String key : all) {
                 if (!keep(key) || THUMBS.containsKey(key)) continue;
@@ -191,7 +195,7 @@ final class WallpaperPicker {
             if (gen != generation) return;
             final Bitmap b = s.wall.thumb(key, THUMB_W);
             if (b == null) return;
-            if (keep(key)) THUMBS.put(key, b);
+            if (keep(key) && index < KEEP) THUMBS.put(key, b);
             long wait = Math.max(0, holdUntil - android.os.SystemClock.uptimeMillis());
             s.postDelayed(() -> { if (gen == generation) card.setBitmap(b); }, wait);
         });
