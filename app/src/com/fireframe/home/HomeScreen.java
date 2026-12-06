@@ -1877,6 +1877,15 @@ public class HomeScreen extends FrameLayout {
             final boolean share = still(layer) != null && still(under) != null;
             slideContent(layer, 0, px(82), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> root.removeView(layer), share);
             slideContent(under, -px(97), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null, share);
+        } else if (animate && still) {
+            // Control Center folds back into the capsule; the capsule's own time and picture show again only on
+            // the last frame, where Control Center's copies have landed on them.
+            Sounds.back(ctx);
+            statusRow.setAlpha(0f);
+            hud.animateClose(() -> {
+                if (hud.hudLayer == null) statusRow.setAlpha(1f);
+                root.removeView(layer);
+            });
         } else if (animate) {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);

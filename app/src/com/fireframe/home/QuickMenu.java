@@ -72,6 +72,8 @@ final class QuickMenu {
     int ccTab = -1;
     View ccFrom;
     TextView ccClock;
+    LinearLayout ccTabs;
+    View ccDim;
 
     void openControlCenter(final View from) { openControlCenter(from, 1); }
 
@@ -109,6 +111,8 @@ final class QuickMenu {
         rlp.topMargin = s.px(36);
         rlp.rightMargin = s.px(52);
         layer.addView(tabs, rlp);
+        ccTabs = tabs;
+        ccDim = dim;
 
         ccGrid = new GridLayout(s.ctx);
         ccGrid.setColumnCount(2);
@@ -149,6 +153,29 @@ final class QuickMenu {
         ccGrid.animate().scaleX(1).scaleY(1).setDuration(Motion.CC_OPEN_MS).setInterpolator(Motion.CC_OPEN)
                 .withEndAction(() -> grid.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         ccGrid.animate().alpha(1).setDuration(100).start();
+    }
+
+    // Back: the opening played backwards. The tiles shrink into the Control Center button as they fade, the
+    // first two tabs give way and the time glides back to its place in the capsule, where the home screen's own
+    // row takes over on the last frame (done).
+    void animateClose(final Runnable done) {
+        final View grid = ccGrid;
+        if (grid == null || ccTabs == null) { done.run(); return; }
+        int ms = Motion.CC_CLOSE_MS;
+        for (int i = 1; i <= 2 && i < ccTabs.getChildCount(); i++) {
+            View t = ccTabs.getChildAt(i);
+            t.animate().cancel();
+            t.animate().alpha(0).scaleX(0.6f).scaleY(0.6f).setStartDelay(0).setDuration(ms - 60).setInterpolator(Motion.CC_CLOSE).start();
+        }
+        ccClock.animate().cancel();
+        ccClock.animate().translationX(s.px(2 * (TAB + 6))).setDuration(ms).setInterpolator(Motion.CC_CLOSE).start();
+        if (ccDim != null) ccDim.animate().alpha(0).setDuration(ms).start();
+        grid.animate().cancel();
+        grid.setPivotX(grid.getWidth());
+        grid.setPivotY(0);
+        grid.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        grid.animate().scaleX(0.55f).scaleY(0.55f).alpha(0).setDuration(ms).setInterpolator(Motion.CC_CLOSE)
+                .withEndAction(done).start();
     }
 
     // A tab switch: the new tiles slide 29 px in from the side of the tab that was chosen.

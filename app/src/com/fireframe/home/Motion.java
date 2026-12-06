@@ -24,7 +24,8 @@ final class Motion {
     static final Interpolator SCROLL = new PathInterpolator(0.25f, 0.45f, 0.1f, 1f);
     static final Interpolator ROW = new PathInterpolator(0.2f, 0.65f, 0.2f, 1f);
     // Control Center grows out of its button; tabs slide 29 px.
-    static final int CC_OPEN_MS = 300, CC_TAB_MS = 330, CC_CLOSE_MS = 100, CC_UNFOCUS_MS = 350;
+    static final int CC_OPEN_MS = 300, CC_TAB_MS = 330, CC_CLOSE_MS = 240, CC_UNFOCUS_MS = 350;
+    static final Interpolator CC_CLOSE = new PathInterpolator(0.3f, 0f, 0.2f, 1f); // Back: the opening, reversed and quicker
     static final Interpolator CC_OPEN = spring(600, 1.15f, CC_OPEN_MS); // stiffer and shorter than measured: 425 ms felt slow on the TV
     static final Interpolator DECEL = new PathInterpolator(0.35f, 0.2f, 0.3f, 1f);
     // Settings: a new page slides in from the right, the old one slides left and fades.
