@@ -300,9 +300,12 @@ final class SettingsPages {
         sv.setClipToPadding(false);
         sv.setClipChildren(false);
         list.setClipChildren(false);
-        sv.setPadding(s.px(1060), s.px(30), s.px(82), s.px(120));
+        // Only as wide as the list (plus room for a focused row to grow): it moves as one texture when pages
+        // slide, and a full-width one cost the Fire TV Stick more than half its frames.
+        sv.setPadding(s.px(20), s.px(30), s.px(20), s.px(120));
         sv.addView(list);
-        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(-1, -1);
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(s.px(778 + 40), -1);
+        slp.leftMargin = s.px(1060 - 20);
         slp.topMargin = s.px(160);
         layer.addView(sv, slp);
     }

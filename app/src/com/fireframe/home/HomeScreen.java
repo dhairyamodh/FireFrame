@@ -1651,12 +1651,23 @@ public class HomeScreen extends FrameLayout {
             prev.getChildAt(0).setVisibility(View.INVISIBLE); // the new page's frost is the same: draw only one
             slideContent(prev, 0, -px(75), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> prev.setVisibility(View.INVISIBLE));
             slideContent(layer, px(126), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
-            if (focus != null) focus.requestFocus();
+            // The rows move inside one texture each; a focus animation inside them would redraw that texture
+            // every frame. The new row is simply lit, as it arrives already focused on tvOS.
+            snapFocus(focus);
             return;
         }
         layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? Motion.SCROLL : glide)
                 .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         if (focus != null) focus.requestFocus();
+    }
+
+    // Focus without the focus animation (and without the move tick: the page change has its own sound).
+    void snapFocus(View v) {
+        if (v == null) return;
+        boolean was = snap;
+        snap = true;
+        v.requestFocus();
+        snap = was;
     }
 
     final java.util.Set<View> pushed = new java.util.HashSet<>(); // pages hidden under a page pushed over them
@@ -1745,7 +1756,10 @@ public class HomeScreen extends FrameLayout {
         }
         top().setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         View back = (View) layer.getTag();
-        if (back != null && back.isAttachedToWindow()) back.requestFocus();
+        if (back != null && back.isAttachedToWindow()) {
+            if (pop && animate) snapFocus(back); // same reason as the push: the page under is sliding back in
+            else back.requestFocus();
+        }
         else if (layers.isEmpty() && dockRow.getChildCount() > 0) dockRow.getChildAt(0).requestFocus();
         if (layers.isEmpty()) { // the settings are closed: the update rows start again from the version
             settings.pageRedraws.clear();
