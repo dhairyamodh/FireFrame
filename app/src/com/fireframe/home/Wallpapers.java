@@ -19,7 +19,7 @@ import java.util.Locale;
 final class Wallpapers {
     // Bundled wallpapers (assets/wallpapers) and the credit shown when one is picked.
     static final String[][] WALLPAPERS = {
-        // key, "name  ·  credit", category. All NASA pictures (public domain), cropped to 1920x1080.
+        // key, "name  ·  credit", category, cropped to 1920x1080. Space, Aurora and Earth: NASA (public domain).
         {"aurora", "Aurora over Antarctica  ·  ISS Expedition 40, NASA", "Aurora"},
         {"citylights", "City lights under an aurora  ·  ISS Expedition 58, NASA", "Aurora"},
         {"southernlights", "Aurora over the South Pacific  ·  ISS Expedition 67, NASA", "Aurora"},
@@ -43,8 +43,23 @@ final class Wallpapers {
         {"glaciers", "Himalayan glaciers  ·  ISS Expedition 74, NASA", "Earth"},
         {"karakoram", "Himalayan range  ·  STS-1, NASA", "Earth"},
         {"sahara", "Eye of the Sahara  ·  ISS Expedition 69, NASA", "Earth"},
+        // Nature: public domain (US National Park Service) and CC0 photos from Wikimedia Commons.
+        {"halfdomesunset", "Half Dome at sunset, Yosemite  ·  NPS / Damon Joyce", "Nature"},
+        {"yosemitefalls", "Yosemite Falls  ·  NPS / Damon Joyce", "Nature"},
+        {"halfdome", "Half Dome, Yosemite  ·  NPS", "Nature"},
+        {"tetonflowers", "Wildflowers, Grand Teton  ·  NPS", "Nature"},
+        {"tetonmeadow", "Teton Range meadow  ·  NPS", "Nature"},
+        {"tetondawn", "Dawn on the Tetons  ·  NPS", "Nature"},
+        {"tetonlake", "Mountains over the lake, Grand Teton  ·  Cecil W. Stoughton, NPS", "Nature"},
+        {"glacierautumn", "Autumn, Glacier National Park  ·  NPS", "Nature"},
+        {"glaciersunset", "Spring sunset, Glacier National Park  ·  NPS", "Nature"},
+        {"crete", "Mount Ida from Phaistos, Crete  ·  Jebulon (CC0)", "Nature"},
+        {"murlough", "Murlough Bay, Northern Ireland  ·  Salvatore Gerace (CC0)", "Nature"},
+        {"gobi", "Flaming Cliffs, Gobi Desert  ·  Bernard Gagnon (CC0)", "Nature"},
+        {"mistypond", "Misty pond, Komargorod  ·  George Chernilevsky (public domain)", "Nature"},
+        {"wilderness", "Unspoilt wilderness  ·  David Marcu (CC0)", "Nature"},
     };
-    static final String[] CATEGORIES = {"Space", "Aurora", "Earth"}; // as the picker lists them
+    static final String[] CATEGORIES = {"Nature", "Space", "Aurora", "Earth"}; // as the picker lists them
     static final String CAT = "cat:"; // a picker category: "cat:Space"
     static final String CUSTOM = "custom";
     static final String PHOTO = "photo:"; // a photo from the slideshow folder, by file name
