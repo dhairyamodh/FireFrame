@@ -48,6 +48,7 @@ final class WallpaperPicker {
                 if (b == null) continue;
                 THUMBS.put(key, b);
                 s.post(b::prepareToDraw);
+                try { Thread.sleep(60); } catch (InterruptedException e) { return; } // 23 pictures: leave the CPU to the UI between them
             }
         });
     }
@@ -111,7 +112,7 @@ final class WallpaperPicker {
     List<String[]> categories() {
         List<String[]> c = new ArrayList<>();
         c.add(new String[] {"all", "All Wallpapers"});
-        c.add(new String[] {"builtin", "Space"});
+        for (String cat : Wallpapers.CATEGORIES) c.add(new String[] {Wallpapers.CAT + cat, cat.equals("Aurora") ? "Aurora and Night" : cat});
         if (!keys("photos").isEmpty() && !keys("photos").equals(keys("builtin"))) c.add(new String[] {"photos", "Your Photos"});
         for (String d : new String[] {"wiki", "nasa"}) {
             if (Daily.usable(s.ctx, d)) c.add(new String[] {d, d.equals("wiki") ? "Wikipedia" : "NASA"});

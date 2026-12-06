@@ -19,12 +19,33 @@ import java.util.Locale;
 final class Wallpapers {
     // Bundled wallpapers (assets/wallpapers) and the credit shown when one is picked.
     static final String[][] WALLPAPERS = {
-        {"aurora", "Aurora over Antarctica  ·  ISS Expedition 40, NASA"},
-        {"citylights", "City lights under an aurora  ·  ISS Expedition 58, NASA"},
-        {"earthrise", "Earthrise  ·  Apollo 17, NASA"},
-        {"southernlights", "Aurora over the South Pacific  ·  ISS Expedition 67, NASA"},
-        {"sunrise", "Sunrise over the horizon  ·  ISS Expedition 40, NASA"},
+        // key, "name  ·  credit", category. All NASA pictures (public domain), cropped to 1920x1080.
+        {"aurora", "Aurora over Antarctica  ·  ISS Expedition 40, NASA", "Aurora"},
+        {"citylights", "City lights under an aurora  ·  ISS Expedition 58, NASA", "Aurora"},
+        {"southernlights", "Aurora over the South Pacific  ·  ISS Expedition 67, NASA", "Aurora"},
+        {"auroracity", "Aurora above the city lights  ·  ISS Expedition 29, NASA", "Aurora"},
+        {"auroraveil", "Aurora curtain  ·  ISS Expedition 30, NASA", "Aurora"},
+        {"greenaurora", "Aurora australis  ·  ISS Expedition 23, NASA", "Aurora"},
+        {"nighthorizon", "Night horizon  ·  ISS Expedition 39, NASA", "Aurora"},
+        {"nightcity", "A city at night  ·  ISS Expedition 40, NASA", "Aurora"},
+        {"earthrise", "Earthrise  ·  Apollo 17, NASA", "Space"},
+        {"carina", "Cosmic Cliffs, Carina Nebula  ·  NASA, ESA, CSA, STScI (Webb)", "Space"},
+        {"pillars", "Pillars of Creation  ·  NASA, ESA, Hubble Heritage Team", "Space"},
+        {"jupiter", "Crescent Jupiter  ·  NASA/JPL-Caltech/SwRI/MSSS, Juno", "Space"},
+        {"bluemarble", "Blue Marble  ·  NASA Goddard", "Space"},
+        {"moonset", "Moon setting over Earth  ·  ISS Expedition 40, NASA", "Space"},
+        {"moonlimb", "Moon over the station  ·  ISS Expedition 37, NASA", "Space"},
+        {"sunrise", "Sunrise over the horizon  ·  ISS Expedition 40, NASA", "Earth"},
+        {"redsunset", "Sunset from orbit  ·  ISS Expedition 36, NASA", "Earth"},
+        {"bahamas", "The Bahamas  ·  ISS Expedition 71, NASA", "Earth"},
+        {"caribbean", "Cuba and the Bahamas  ·  ISS Expedition 58, NASA", "Earth"},
+        {"himalayas", "The Himalayas  ·  ISS Expedition 72, NASA", "Earth"},
+        {"glaciers", "Himalayan glaciers  ·  ISS Expedition 74, NASA", "Earth"},
+        {"karakoram", "Himalayan range  ·  STS-1, NASA", "Earth"},
+        {"sahara", "Eye of the Sahara  ·  ISS Expedition 69, NASA", "Earth"},
     };
+    static final String[] CATEGORIES = {"Space", "Aurora", "Earth"}; // as the picker lists them
+    static final String CAT = "cat:"; // a picker category: "cat:Space"
     static final String CUSTOM = "custom";
     static final String PHOTO = "photo:"; // a photo from the slideshow folder, by file name
     static final String DAILY = "daily:"; // the picture of the day: "daily:wiki" or "daily:nasa"
@@ -174,6 +195,7 @@ final class Wallpapers {
             }
         }
         if (src.equals("all") || src.equals("builtin")) for (String[] w : WALLPAPERS) c.add(w[0]);
+        if (src.startsWith(CAT)) for (String[] w : WALLPAPERS) if (src.substring(CAT.length()).equals(w[2])) c.add(w[0]);
         for (String d : new String[] {"wiki", "nasa"}) { // the one chosen, or in "all" any that has been fetched
             if ((src.equals(d) || src.equals("all")) && Daily.usable(s.ctx, d)) c.add(DAILY + d);
         }
