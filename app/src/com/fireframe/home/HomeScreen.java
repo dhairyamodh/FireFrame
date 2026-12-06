@@ -1648,6 +1648,8 @@ public class HomeScreen extends FrameLayout {
             layer.setScaleY(1f);
             layer.setAlpha(1f);
             pushed.add(prev);
+            settled.add(layer);
+            refreshCover();
             prev.getChildAt(0).setVisibility(View.INVISIBLE); // the new page's frost is the same: draw only one
             slideContent(prev, 0, -px(75), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> prev.setVisibility(View.INVISIBLE));
             slideContent(layer, px(126), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
@@ -1659,7 +1661,13 @@ public class HomeScreen extends FrameLayout {
             return;
         }
         layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? Motion.SCROLL : glide)
-                .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
+                .withEndAction(() -> {
+                    layer.setLayerType(View.LAYER_TYPE_NONE, null);
+                    if (pages.contains(layer) && layers.contains(layer)) {
+                        settled.add(layer);
+                        refreshCover();
+                    }
+                }).start();
         if (focus != null) focus.requestFocus();
     }
 
@@ -1677,6 +1685,31 @@ public class HomeScreen extends FrameLayout {
         v.requestFocus();
         snap = was;
     }
+
+    // Full-screen pages that have finished arriving. Their frost is opaque (the blurred picture itself), so while
+    // one is up nothing under the lowest of them is drawn: the home screen, wallpaper and dock behind Settings
+    // were several full-screen passes a frame for nothing, and the Fire TV Stick's GPU is what limits it.
+    final java.util.Set<View> settled = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<View, Boolean>());
+    View cover;
+
+    void refreshCover() {
+        View c = null;
+        if (wall.blur != null) for (ViewGroup l : layers) if (settled.contains(l)) { c = l; break; }
+        if (c != cover) {
+            cover = c;
+            invalidate();
+        }
+    }
+
+    @Override
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        if (cover != null && cover.getParent() == this && indexOfChild(child) < indexOfChild(cover)) return false;
+        return super.drawChild(canvas, child, drawingTime);
+    }
+
+    // Each slide gets a number; a slide started later makes an earlier one's pending start a no-op.
+    final java.util.Map<View, Integer> slideGen = new java.util.WeakHashMap<>();
+    int slideCount;
 
     final java.util.Set<View> pushed = new java.util.HashSet<>(); // pages hidden under a page pushed over them
     // Full-screen pages (Settings, the wallpaper picker): only these slide over each other. Weak, so a closed
@@ -1702,11 +1735,17 @@ public class HomeScreen extends FrameLayout {
             c.setAlpha(fromA * rest);
             c.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             final boolean last = c == lastMoving;
-            final Runnable go = () -> c.animate().translationX(toX).alpha(toA * rest).setDuration(ms)
+            final int gen = ++slideCount;
+            slideGen.put(c, gen);
+            final Runnable go = () -> {
+                Integer now = slideGen.get(c);
+                if (now == null || now != gen) return; // a newer slide of this view took over
+                c.animate().translationX(toX).alpha(toA * rest).setDuration(ms)
                     .setInterpolator(curve).withEndAction(() -> {
                 c.setLayerType(View.LAYER_TYPE_NONE, null);
                 if (last && end != null) end.run();
             }).start();
+            };
             // Started once the frame that lays out and paints the new page is done (slow on a Fire TV Stick):
             // an animation already running would jump by that frame's length.
             if (ms == 0) go.run();
@@ -1723,6 +1762,8 @@ public class HomeScreen extends FrameLayout {
         stopWiggle();
         final ViewGroup layer = layers.remove(layers.size() - 1);
         pushed.remove(layer);
+        settled.remove(layer);
+        refreshCover(); // the home screen shows again as the last page leaves
         boolean slide = layer == drawerLayer;
         if (slide) {
             drawerLayer = null;
