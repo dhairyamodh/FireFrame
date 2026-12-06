@@ -11,6 +11,7 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 // Choosing a wallpaper the way tvOS 26 chooses Aerials: the kinds in a list on the left, the pictures in a
 // grid on the right with their names under them, the one in use ticked. Focusing a kind shows only those.
@@ -29,6 +30,27 @@ final class WallpaperPicker {
     int generation; // thumbnails still loading for a grid that has since been refilled are dropped
 
     long holdUntil;
+
+    // Decoded thumbnails of the built-in pictures (they never change), kept so the picker opens with them in
+    // place. Photos and pictures of the day can change under the same key, so those are loaded each time.
+    static final Map<String, Bitmap> THUMBS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static boolean keep(String key) {
+        return !key.startsWith(Wallpapers.PHOTO) && !key.startsWith(Wallpapers.DAILY) && !key.equals(Wallpapers.CUSTOM);
+    }
+
+    void warmUp() {
+        final List<String> all = new ArrayList<>(keys("all"));
+        LOADER.execute(() -> {
+            for (String key : all) {
+                if (!keep(key) || THUMBS.containsKey(key)) continue;
+                final Bitmap b = s.wall.thumb(key, THUMB_W);
+                if (b == null) continue;
+                THUMBS.put(key, b);
+                s.post(b::prepareToDraw);
+            }
+        });
+    }
 
     void open(View anchor) {
         category = ""; // a new grid: fill it whatever was shown last time
@@ -159,10 +181,16 @@ final class WallpaperPicker {
         lp.bottomMargin = s.px(30);
         grid.addView(t, lp);
         final int gen = generation;
+        Bitmap ready = keep(key) ? THUMBS.get(key) : null;
+        if (ready != null) {
+            card.setBitmap(ready);
+            return t;
+        }
         LOADER.execute(() -> {
             if (gen != generation) return;
             final Bitmap b = s.wall.thumb(key, THUMB_W);
             if (b == null) return;
+            if (keep(key)) THUMBS.put(key, b);
             long wait = Math.max(0, holdUntil - android.os.SystemClock.uptimeMillis());
             s.postDelayed(() -> { if (gen == generation) card.setBitmap(b); }, wait);
         });

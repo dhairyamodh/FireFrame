@@ -163,6 +163,8 @@ public class HomeScreen extends FrameLayout {
             appsChanged = true;
             Tv.forgetAll();
             if (hasWindowFocus() && layers.isEmpty()) buildDock();
+            removeCallbacks(warmUp);
+            postDelayed(warmUp, 6000);
         }
     };
 
@@ -329,6 +331,8 @@ public class HomeScreen extends FrameLayout {
         tick.run();
         netWatch = Net.watch(ctx, netCheck);
         netCheck.run();
+        removeCallbacks(warmUp);
+        postDelayed(warmUp, 6000);
     }
 
     @Override
@@ -339,6 +343,7 @@ public class HomeScreen extends FrameLayout {
         Net.unwatch(ctx, netWatch);
         netWatch = null;
         removeCallbacks(netShow);
+        removeCallbacks(warmUp);
         move.cancelMoveQuiet();
         super.onDetachedFromWindow();
     }
@@ -1257,10 +1262,41 @@ public class HomeScreen extends FrameLayout {
     }
 
     Bitmap logo(String name) {
-        Bitmap b = logoCache.get(name);
-        if (b == null) logoCache.put(name, b = bitmap("logos/" + name + ".png"));
-        return b;
+        synchronized (logoCache) { // warmUp draws cards on its own thread too
+            Bitmap b = logoCache.get(name);
+            if (b == null) logoCache.put(name, b = bitmap("logos/" + name + ".png"));
+            return b;
+        }
     }
+
+    // Ahead of time, while the home screen sits idle: every app's card at grid size, drawn on a background thread
+    // and handed to the GPU, and the wallpaper thumbnails decoded. The first All Apps or Choose Wallpaper after a
+    // start or an update then has nothing to load mid-animation. Once per change: both copies of the home screen
+    // share the cards.
+    static final java.util.concurrent.ExecutorService WARM = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "fireframe-warm");
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+    static volatile int warmedFor = -1;
+
+    final Runnable warmUp = new Runnable() {
+        @Override public void run() {
+            if (!layers.isEmpty() || move.moving != null) { postDelayed(this, 3000); return; } // busy: later
+            int stamp = Tv.ART.size() == 0 ? -2 : warmedFor; // cards forgotten (an app installed or removed): again
+            if (stamp == dockVersion) return;
+            warmedFor = dockVersion;
+            final List<String> apps = new ArrayList<>(installed().keySet());
+            final int w = px(cardW(tileW())), h = px(cardH(tileW()));
+            WARM.execute(() -> {
+                for (String p : apps) {
+                    final Bitmap b = Tv.art(HomeScreen.this, p, w, h);
+                    post(b::prepareToDraw);
+                }
+            });
+            picker.warmUp();
+        }
+    };
 
     // ---- Menus and the app drawer ----
 

@@ -31,7 +31,7 @@ final class Tv {
     private Tv() {}
 
     // Rendered artwork by "package|WxH". Shared by the app and the overlay copy, which run in one process.
-    static final Map<String, Bitmap> ART = new HashMap<>();
+    static final Map<String, Bitmap> ART = new java.util.concurrent.ConcurrentHashMap<>(); // also filled ahead of time on a background thread (HomeScreen.warmUp)
     static final Paint FILTER = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
 
     static void forgetAll() { ART.clear(); }
