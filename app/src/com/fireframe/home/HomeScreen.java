@@ -1651,6 +1651,8 @@ public class HomeScreen extends FrameLayout {
             prev.getChildAt(0).setVisibility(View.INVISIBLE); // the new page's frost is the same: draw only one
             slideContent(prev, 0, -px(75), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> prev.setVisibility(View.INVISIBLE));
             slideContent(layer, px(126), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
+            // Both pages carry the same large picture in the same place: draw it (and its shadow) once.
+            if (still(layer) != null && still(prev) != null) still(prev).setVisibility(View.INVISIBLE);
             // The rows move inside one texture each; a focus animation inside them would redraw that texture
             // every frame. The new row is simply lit, as it arrives already focused on tvOS.
             snapFocus(focus);
@@ -1659,6 +1661,12 @@ public class HomeScreen extends FrameLayout {
         layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? Motion.SCROLL : glide)
                 .withEndAction(() -> layer.setLayerType(View.LAYER_TYPE_NONE, null)).start();
         if (focus != null) focus.requestFocus();
+    }
+
+    // The part of a page that stays put while pages slide (Settings' large picture), or null.
+    static View still(ViewGroup page) {
+        for (int i = 1; i < page.getChildCount(); i++) if ("still".equals(page.getChildAt(i).getTag())) return page.getChildAt(i);
+        return null;
     }
 
     // Focus without the focus animation (and without the move tick: the page change has its own sound).
@@ -1689,15 +1697,20 @@ public class HomeScreen extends FrameLayout {
                 c.setAlpha(1f);
                 continue;
             }
-            float rest = "title".equals(c.getTag()) ? 0.5f : 1f; // a page title rests in soft grey
+            final float rest = "title".equals(c.getTag()) ? 0.5f : 1f; // a page title rests in soft grey
             c.setTranslationX(fromX);
             c.setAlpha(fromA * rest);
             c.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             final boolean last = c == lastMoving;
-            c.animate().translationX(toX).alpha(toA * rest).setDuration(ms).setInterpolator(curve).withEndAction(() -> {
+            final Runnable go = () -> c.animate().translationX(toX).alpha(toA * rest).setDuration(ms)
+                    .setInterpolator(curve).withEndAction(() -> {
                 c.setLayerType(View.LAYER_TYPE_NONE, null);
                 if (last && end != null) end.run();
             }).start();
+            // Started once the frame that lays out and paints the new page is done (slow on a Fire TV Stick):
+            // an animation already running would jump by that frame's length.
+            if (ms == 0) go.run();
+            else c.postOnAnimation(() -> c.postOnAnimation(go));
         }
         if (lastMoving == null && end != null) end.run();
     }
@@ -1735,6 +1748,10 @@ public class HomeScreen extends FrameLayout {
             under.setVisibility(View.VISIBLE);
             under.getChildAt(0).setVisibility(View.VISIBLE);
             layer.getChildAt(0).setVisibility(View.INVISIBLE); // one frost while the pages cross
+            if (still(under) != null) {
+                still(under).setVisibility(View.VISIBLE);
+                if (still(layer) != null) still(layer).setVisibility(View.INVISIBLE); // one picture, as on the way in
+            }
         }
         if (pop && !animate) slideContent(under, 0, 0, 1f, 1f, 0, ease, null);
         if (animate && pop) {
