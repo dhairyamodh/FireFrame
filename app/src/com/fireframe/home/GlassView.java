@@ -20,7 +20,8 @@ final class GlassView extends FrameLayout {
     final RectF rect = new RectF();
     final Matrix m = new Matrix();
     final int[] loc = new int[2];
-    Bitmap shaderFor;
+    Bitmap shaderFor, oldFor;
+    final Paint old = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG); // the picture fading out
     // Liquid glass, as on Apple TV since tvOS 26: a light frost, a sheen across the top, and a rim of light that is
     // bright along the top edge and fades down the sides.
     boolean liquid;
@@ -108,20 +109,37 @@ final class GlassView extends FrameLayout {
         if (saved >= 0) c.restoreToCount(saved);
     }
 
+    // Same centre-crop as the wallpaper, shifted to this view's place on screen (loc).
+    void place(Bitmap bg) {
+        float k = Math.max((float) s.screenW / bg.getWidth(), (float) s.screenH / bg.getHeight());
+        m.setScale(k, k);
+        m.postTranslate((s.screenW - bg.getWidth() * k) / 2 - loc[0], (s.screenH - bg.getHeight() * k) / 2 - loc[1]);
+    }
+
     void drawGlass(Canvas c) {
         rect.set(0, 0, getWidth(), getHeight());
         Bitmap bg = light && s.wall.frost != null ? s.wall.frost : s.wall.blur;
+        // While a new wallpaper fades in, the glass fades from the old picture to the new one with it: switching
+        // at once showed the new picture in the glass before it was on screen.
+        Bitmap was = s.wall.glassFade < 1f ? (light && s.wall.oldFrost != null ? s.wall.oldFrost : s.wall.oldBlur) : null;
         if (bg != null) {
             if (shaderFor != bg) {
                 photo.setShader(new BitmapShader(bg, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
                 shaderFor = bg;
             }
-            // Same centre-crop as the wallpaper, shifted to this view's place on screen.
-            float k = Math.max((float) s.screenW / bg.getWidth(), (float) s.screenH / bg.getHeight());
             if (anchored) layoutLocation(loc);
             else getLocationInWindow(loc);
-            m.setScale(k, k);
-            m.postTranslate((s.screenW - bg.getWidth() * k) / 2 - loc[0], (s.screenH - bg.getHeight() * k) / 2 - loc[1]);
+            if (was != null) {
+                if (oldFor != was) {
+                    old.setShader(new BitmapShader(was, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+                    oldFor = was;
+                }
+                place(was);
+                old.getShader().setLocalMatrix(m);
+                c.drawRoundRect(rect, radius, radius, old);
+                photo.setAlpha(Math.round(255 * s.wall.glassFade));
+            } else photo.setAlpha(255);
+            place(bg);
             photo.getShader().setLocalMatrix(m);
             c.drawRoundRect(rect, radius, radius, photo);
         }

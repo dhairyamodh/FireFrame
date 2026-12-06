@@ -145,6 +145,17 @@ public class Dream extends DreamService {
             out.postTranslate(-(sw - w) * px, -(sh - h) * (0.3f + 0.4f * py));
         }
 
+        // The picture's frost, scaled up onto exactly the place the photo is drawn, inside the digits.
+        void frost(Canvas c, Slide s, long now, float alpha) {
+            place(s, now, bm);
+            bm.preScale(s.pic.getWidth() / (float) s.blur.getWidth(), s.pic.getHeight() / (float) s.blur.getHeight());
+            if (s.shader == null) s.shader = new BitmapShader(s.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            s.shader.setLocalMatrix(bm);
+            glass.setShader(s.shader);
+            glass.setAlpha(Math.round(255 * alpha));
+            c.drawPath(digits, glass);
+        }
+
         @Override
         protected void onDraw(Canvas c) {
             long now = SystemClock.uptimeMillis();
@@ -190,14 +201,9 @@ public class Dream extends DreamService {
                         new float[] {0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
                 rim.setStrokeWidth(Math.max(2f, h / 360f));
             }
-            Slide s = cur;
-            // the blur is a small picture: scale it up onto exactly the place the photo is drawn
-            place(s, now, bm);
-            bm.preScale(s.pic.getWidth() / (float) s.blur.getWidth(), s.pic.getHeight() / (float) s.blur.getHeight());
-            if (s.shader == null) s.shader = new BitmapShader(s.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            s.shader.setLocalMatrix(bm);
-            glass.setShader(s.shader);
-            c.drawPath(digits, glass);
+            // The glass shows what is under it: while a picture fades in, the old one's frost fades out inside it too.
+            if (prev != null && fade < 1f) frost(c, prev, now, 1f);
+            frost(c, cur, now, prev != null ? fade : 1f);
             c.drawPath(digits, tint);
             c.drawPath(digits, sheen);
             c.drawPath(digits, rim);

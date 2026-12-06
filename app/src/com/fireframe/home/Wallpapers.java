@@ -66,6 +66,8 @@ final class Wallpapers {
     static final String DAILY = "daily:"; // the picture of the day: "daily:wiki" or "daily:nasa"
 
     Bitmap blur, frost; // heavy blur for menus; a light one for the dock, as tvOS 26's dock barely blurs
+    Bitmap oldBlur, oldFrost; // the previous picture's, while the new one fades in
+    float glassFade = 1f;     // how far the glass is into the new picture (1: done)
     String shownWallpaper;
     static int photoVersion; // bumped when fireframe.sh wallpaper sends a new photo
     int seenPhotoVersion;
@@ -256,6 +258,7 @@ final class Wallpapers {
         shownWallpaper = key;
         seenPhotoVersion = photoVersion;
         if (key.equals(cachedKey) && cachedPhoto != null) {
+            keepOld();
             setPhoto(cachedPhoto);
             blur = cachedBlur;
             frost = cachedFrost;
@@ -272,6 +275,7 @@ final class Wallpapers {
                 cachedPhoto = photo;
                 cachedBlur = soft;
                 cachedFrost = light;
+                keepOld();
                 setPhoto(photo);
                 blur = soft;
                 frost = light;
@@ -281,6 +285,14 @@ final class Wallpapers {
         }).start();
     }
 
+    // The glass keeps the picture on screen until the new one has faded in (setPhoto drives glassFade).
+    void keepOld() {
+        boolean fades = s.wallView.getDrawable() != null && s.isShown() && blur != null;
+        oldBlur = fades ? blur : null;
+        oldFrost = fades ? frost : null;
+        glassFade = fades ? 0f : 1f;
+    }
+
     // Shows a photo as the wallpaper. When another one is on screen, the new one fades in over it.
     void setPhoto(final Bitmap photo) {
         s.wallFade.animate().cancel(); // a fade still running ends first, and puts its photo in wallView
@@ -288,14 +300,22 @@ final class Wallpapers {
             s.wallView.setImageBitmap(photo);
             s.wallFade.setImageDrawable(null);
             s.wallFade.setAlpha(0f);
+            glassFade = 1f;
+            oldBlur = oldFrost = null;
             return;
         }
         s.wallFade.setImageBitmap(photo);
         s.wallFade.setAlpha(0f);
-        s.wallFade.animate().alpha(1f).setDuration(700).withEndAction(() -> {
+        s.wallFade.animate().alpha(1f).setDuration(700).setUpdateListener(an -> {
+            glassFade = s.wallFade.getAlpha();
+            invalidateGlass(s.root);
+        }).withEndAction(() -> {
             s.wallView.setImageBitmap(photo);
             s.wallFade.setImageDrawable(null);
             s.wallFade.setAlpha(0f);
+            glassFade = 1f;
+            oldBlur = oldFrost = null;
+            invalidateGlass(s.root);
         }).start();
     }
 
