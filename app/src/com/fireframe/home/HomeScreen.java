@@ -1630,9 +1630,11 @@ public class HomeScreen extends FrameLayout {
             peekRow.animate().cancel();
             peekRow.setAlpha(0f);
             // tvOS: the whole home screen scrolls up; the dock's band comes to rest at the top, the grid follows.
-            base.animate().translationY(-px(DOCK_Y - 110)).setDuration(DRAWER_MS).setInterpolator(Motion.SCROLL)
-                    .setUpdateListener(an -> wall.invalidateGlass(glass)).start(); // the dock's glass follows the picture as it moves
-            backdrop.animate().alpha(1f).setDuration(DRAWER_MS).start();
+            afterFirstFrame(layer, () -> {
+                base.animate().translationY(-px(DOCK_Y - 110)).setDuration(DRAWER_MS).setInterpolator(Motion.SCROLL)
+                        .setUpdateListener(an -> wall.invalidateGlass(glass)).start(); // the dock's glass follows the picture as it moves
+                backdrop.animate().alpha(1f).setDuration(DRAWER_MS).start();
+            });
         } else {
             layer.setScaleX(1.04f);
             layer.setScaleY(1.04f);
@@ -1660,15 +1662,22 @@ public class HomeScreen extends FrameLayout {
             snapFocus(focus);
             return;
         }
-        layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? Motion.SCROLL : glide)
+        afterFirstFrame(layer, () -> layer.animate().alpha(1).translationY(0).scaleX(1).scaleY(1).setDuration(slide ? DRAWER_MS : 260).setInterpolator(slide ? Motion.SCROLL : glide)
                 .withEndAction(() -> {
                     layer.setLayerType(View.LAYER_TYPE_NONE, null);
                     if (pages.contains(layer) && layers.contains(layer)) {
                         settled.add(layer);
                         refreshCover();
                     }
-                }).start();
+                }).start());
         if (focus != null) focus.requestFocus();
+    }
+
+    // Runs r once the frame that lays out and first paints a new layer is done. That frame is slow on a Fire TV
+    // Stick (every picture in it goes to the GPU), and an animation already running would jump by its length.
+    // Skipped if the layer was closed in the meantime.
+    void afterFirstFrame(final ViewGroup layer, final Runnable r) {
+        layer.postOnAnimation(() -> layer.postOnAnimation(() -> { if (layers.contains(layer)) r.run(); }));
     }
 
     // The part of a page that stays put while pages slide (Settings' large picture), or null.

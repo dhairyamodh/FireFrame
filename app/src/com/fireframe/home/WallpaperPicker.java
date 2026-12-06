@@ -28,8 +28,12 @@ final class WallpaperPicker {
     static final java.util.concurrent.ExecutorService LOADER = java.util.concurrent.Executors.newSingleThreadExecutor();
     int generation; // thumbnails still loading for a grid that has since been refilled are dropped
 
+    long holdUntil;
+
     void open(View anchor) {
         category = ""; // a new grid: fill it whatever was shown last time
+        // Thumbnails wait for the page to finish arriving: each one landing mid-zoom repainted the whole moving page.
+        holdUntil = android.os.SystemClock.uptimeMillis() + 380;
         FrameLayout layer = new FrameLayout(s.ctx);
         s.pages.add(layer);
         layer.setClipChildren(false);
@@ -158,7 +162,9 @@ final class WallpaperPicker {
         LOADER.execute(() -> {
             if (gen != generation) return;
             final Bitmap b = s.wall.thumb(key, THUMB_W);
-            if (b != null) s.post(() -> { if (gen == generation) card.setBitmap(b); });
+            if (b == null) return;
+            long wait = Math.max(0, holdUntil - android.os.SystemClock.uptimeMillis());
+            s.postDelayed(() -> { if (gen == generation) card.setBitmap(b); }, wait);
         });
         return t;
     }
