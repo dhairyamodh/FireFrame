@@ -169,7 +169,10 @@ final class MoveMode {
 
     // Puts the little menu where the menu always was: above the tile, its left edge on the tile's. It slides
     // along when the tile moves.
-    void positionMoveMenu(boolean animate) {
+    void positionMoveMenu(boolean animate) { positionMoveMenu(animate, 0); }
+
+    // scrollDx: how far the dock is about to scroll, so the menu goes where the tile will be.
+    void positionMoveMenu(boolean animate, int scrollDx) {
         if (moving == null || movePanel == null) return;
         int[] loc = new int[2];
         moving.getLocationInWindow(loc);
@@ -179,10 +182,10 @@ final class MoveMode {
         float w = moving.getWidth(), h = moving.getHeight();
         float restLeft = loc[0] + w * (moving.getScaleX() - 1) / 2f - moving.getTranslationX();
         float restTop = loc[1] + h * (moving.getScaleY() - 1) / 2f;
-        float left = restLeft - w * (LIFT - 1) / 2f;
+        float left = restLeft - w * (LIFT - 1) / 2f - scrollDx;
         float top = restTop - h * (LIFT - 1) / 2f;
         float x = Math.max(s.px(40), Math.min(left, s.screenW - movePanel.getWidth() - s.px(40)));
-        float y = top - movePanel.getHeight() - s.px(30);
+        float y = Math.max(s.px(130), top - movePanel.getHeight() - s.px(30)); // never off the top, never over the capsule
         movePanel.setTranslationY(y);
         if (animate && movePanel.getAlpha() > 0) movePanel.animate().translationX(x).setDuration(240).setInterpolator(smooth).start();
         else movePanel.setTranslationX(x);
@@ -220,7 +223,12 @@ final class MoveMode {
         moving.animate().translationX(0).scaleX(LIFT).scaleY(LIFT).setDuration(240).setInterpolator(smooth).start();
         other.animate().translationX(0).setDuration(240).setInterpolator(smooth).start();
         updateMoveUi();
-        afterLayout(() -> positionMoveMenu(true));
+        afterLayout(() -> {
+            // Now that the tile is in its new place, bring it on screen (at focus time it still had its old place,
+            // so moving it into the last slot left it off the edge) and put the menu where the tile is going.
+            int dx = s.dockScroller.reveal(moving);
+            positionMoveMenu(true, dx);
+        });
     }
 
     // The entry the Menu key would make a folder with: the one just passed, else a neighbour. Folders don't go into folders.
@@ -242,13 +250,8 @@ final class MoveMode {
         int i = s.dockRow.indexOfChild(moving);
         arrowLeft.setVisibility(i > 0 ? View.VISIBLE : View.INVISIBLE);
         arrowRight.setVisibility(i < s.dock.size() - 1 ? View.VISIBLE : View.INVISIBLE);
-        StringBuilder hint = new StringBuilder(L.t("← → Move")).append("   ·   ").append(L.t("↑ ↓ Menu"));
-        String target = mergeTarget();
-        if (target != null) {
-            hint.append("   ·   ").append(String.format(L.t(target.startsWith(Folders.FOLDER_PREFIX) ? "Menu key: Into %s" : "Menu key: Folder with %s"), labelOf(target)));
-        }
-        hint.append("   ·   ").append(L.t("OK Done")).append("   ·   ").append(L.t("Back Cancel"));
-        s.moveHint.setText(hint);
+        // Only the three things to know; the menu above the tile shows the rest when Up is pressed.
+        s.moveHint.setText(L.t("← → Move") + "     " + L.t("OK Done") + "     " + L.t("Back Cancel"));
         s.moveHint.setVisibility(View.VISIBLE);
     }
 

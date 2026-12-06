@@ -128,6 +128,7 @@ public class HomeScreen extends FrameLayout {
     final List<ObjectAnimator> wiggles = new ArrayList<>(); // tiles wiggling while their menu is open
     final List<View> wiggling = new ArrayList<>();
     TextView moveHint;
+    DockScroller dockScroller;
 
     // TextClock stops ticking in an overlay window, so the time is kept here: updated on the minute.
     // The same minute tick also keeps the date and weather, and moves the slideshow on.
@@ -279,16 +280,25 @@ public class HomeScreen extends FrameLayout {
         base.addView(caption, clp);
 
         // While a dock tile is being moved: what the remote does.
+        // A small dark capsule at the top centre, like a tvOS banner, instead of a line of text over the apps.
         moveHint = new TextView(ctx);
-        style(moveHint, 26, medium);
+        style(moveHint, 24, medium);
         moveHint.setGravity(Gravity.CENTER);
-        moveHint.setShadowLayer(px(10), 0, px(1), 0x80000000);
+        moveHint.setAlpha(0.9f);
+        moveHint.setPadding(px(30), px(14), px(30), px(14));
+        GradientDrawable hintPill = new GradientDrawable();
+        hintPill.setColor(0xB31C1C1E);
+        hintPill.setCornerRadius(px(28));
+        moveHint.setBackground(hintPill);
         moveHint.setVisibility(View.GONE);
-        base.addView(moveHint, at(0, 1020, 1920, -2));
+        FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        hlp.topMargin = px(52);
+        base.addView(moveHint, hlp);
 
         // The dock: a frosted glass bar, its apps scrolling sideways inside it.
         glass = new GlassView(this, 70, look.glassTint()).liquid().light(); // tvOS 26's dock: ~70 px corners
-        HorizontalScrollView scroller = new DockScroller(ctx);
+        DockScroller scroller = new DockScroller(ctx);
+        dockScroller = scroller;
         scroller.setHorizontalScrollBarEnabled(false);
         scroller.setOverScrollMode(View.OVER_SCROLL_NEVER);
         scroller.setPadding(px(24), px(12), px(14), px(13)); // first icon at x 90, as measured on tvOS 26
@@ -886,7 +896,13 @@ public class HomeScreen extends FrameLayout {
         @Override
         public void requestChildFocus(View child, View focused) {
             super.requestChildFocus(child, focused);
-            if (getChildCount() == 0 || focused == null || focused.getParent() != getChildAt(0)) return;
+            reveal(focused);
+        }
+
+        // Glides so focused is on screen with a margin; returns how far the row will scroll (0 if it doesn't).
+        // Also called once a moved tile has been laid out in its new place: at focus time it still had its old one.
+        int reveal(View focused) {
+            if (getChildCount() == 0 || focused == null || focused.getParent() != getChildAt(0)) return 0;
             int margin = px(70), w = getWidth(), x = getScrollX();
             int left = focused.getLeft() + getPaddingLeft(), right = focused.getRight() + getPaddingLeft();
             int target = x;
@@ -894,16 +910,17 @@ public class HomeScreen extends FrameLayout {
             else if (right - x > w - margin) target = right - w + margin;
             int max = Math.max(0, getChildAt(0).getWidth() + getPaddingLeft() + getPaddingRight() - w);
             target = Math.max(0, Math.min(max, target));
-            if (target == x) return;
+            if (target == x) return 0;
             if (glideAnim != null) glideAnim.cancel();
             if (snap || !isShown()) {
                 scrollTo(target, 0);
-                return;
+                return 0;
             }
             glideAnim = android.animation.ObjectAnimator.ofInt(this, "scrollX", x, target);
             glideAnim.setDuration(300);
             glideAnim.setInterpolator(liftCurve);
             glideAnim.start();
+            return target - x;
         }
     }
 
