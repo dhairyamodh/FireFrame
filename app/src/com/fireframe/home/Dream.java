@@ -181,10 +181,10 @@ public class Dream extends DreamService {
                 text.getTextPath(time, 0, time.length(), 0, 0, digits);
                 digits.op(digits, Path.Op.UNION); // a variable font's glyphs overlap themselves: one outline, or the rim shows the seams
                 digits.computeBounds(bounds, true);
-                digits.offset((w - bounds.width()) / 2f - bounds.left, h * 0.55f - bounds.centerY());
+                digits.offset((w - bounds.width()) / 2f - bounds.left, h * 0.5f - bounds.centerY());
                 // The dock's liquid glass, at the clock's size: a sheen over the top half and a rim of light that is
                 // brightest along the top edges and catches again at the bottom.
-                float top = bounds.top + (h * 0.55f - bounds.centerY()), bh = bounds.height();
+                float top = bounds.top + (h * 0.5f - bounds.centerY()), bh = bounds.height();
                 sheen.setShader(new android.graphics.LinearGradient(0, top, 0, top + bh * 0.55f, 0x40FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
                 rim.setShader(new android.graphics.LinearGradient(0, top, 0, top + bh, new int[] {0xC0FFFFFF, 0x50FFFFFF, 0x1AFFFFFF, 0x60FFFFFF},
                         new float[] {0f, 0.25f, 0.75f, 1f}, Shader.TileMode.CLAMP));
