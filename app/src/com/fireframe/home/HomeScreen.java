@@ -1686,6 +1686,9 @@ public class HomeScreen extends FrameLayout {
             // row lives in the home screen's frame, which cut its icons off as the frame moved up.
             layer.setTranslationY(px(GRID_FROM));
             layer.setAlpha(1f);
+            // No texture for the grid while it scrolls up: the focused app's lift and shadow animate as it
+            // arrives, and a shadow isn't drawn inside a hardware layer (it appeared only once it landed).
+            layer.setLayerType(View.LAYER_TYPE_NONE, null);
             peekRow.animate().cancel();
             peekRow.setAlpha(0f);
             // tvOS: the whole home screen scrolls up; the dock's band comes to rest at the top, the grid follows.
