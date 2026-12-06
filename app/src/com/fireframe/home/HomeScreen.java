@@ -1874,9 +1874,14 @@ public class HomeScreen extends FrameLayout {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             layer.animate().cancel();
-            if (slide) postDelayed(() -> { if (drawerLayer == null) peekRow.setAlpha(1f); }, DRAWER_MS);
+            // The grid's first row lands exactly on the peek row: swap them on that frame, not on a timer (a
+            // timer that ran early showed the peek row behind the still-moving grid, like a ghost shadow).
+            final boolean wasSlide = slide;
             layer.animate().alpha(slide ? 1 : 0).translationY(slide ? px(GRID_FROM) : 0).scaleX(slide || still ? 1 : 1.03f).scaleY(slide || still ? 1 : 1.03f)
-                    .setDuration(slide ? DRAWER_MS : still ? Motion.CC_CLOSE_MS : 180).setInterpolator(slide ? Motion.SCROLL : glide).withEndAction(() -> root.removeView(layer)).start();
+                    .setDuration(slide ? DRAWER_MS : still ? Motion.CC_CLOSE_MS : 180).setInterpolator(slide ? Motion.SCROLL : glide).withEndAction(() -> {
+                        if (wasSlide && drawerLayer == null) peekRow.setAlpha(1f);
+                        root.removeView(layer);
+                    }).start();
         } else {
             root.removeView(layer);
         }

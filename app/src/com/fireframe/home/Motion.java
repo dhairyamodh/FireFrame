@@ -31,20 +31,24 @@ final class Motion {
     static final int PUSH_IN_MS = 450, PUSH_OUT_MS = 135, ROW_UNFOCUS_MS = 80;
     static final Interpolator PUSH = spring(210, 1.15f, PUSH_IN_MS);
 
-    // A damped spring from 0 to 1 (mass 1), sampled over durationMs; it ends exactly at 1.
+    // A damped spring from 0 to 1 (mass 1), sampled over durationMs. A spring cut off at durationMs hasn't quite arrived (PUSH stood at 96.6%): the last frame then jumped the
+    // rest of the way, ~4 px, and the page seemed to catch at the end. Scaled so it lands exactly on 1.
     static Interpolator spring(final float stiffness, final float damping, final int durationMs) {
+        final double end = raw(stiffness, damping, durationMs, 1f);
+        final double k = Math.abs(end) < 1e-3 ? 1 : 1 / end;
+        return t -> t >= 1f ? 1f : (float) (raw(stiffness, damping, durationMs, t) * k);
+    }
+
+    static double raw(float stiffness, float damping, int durationMs, float t) {
         final double w = Math.sqrt(stiffness), z = damping;
-        return t -> {
-            if (t >= 1f) return 1f;
-            double s = t * durationMs / 1000.0;
-            if (z < 1) {
-                double wd = w * Math.sqrt(1 - z * z);
-                return (float) (1 - Math.exp(-z * w * s) * (Math.cos(wd * s) + z * w / wd * Math.sin(wd * s)));
-            }
-            if (z == 1) return (float) (1 - (1 + w * s) * Math.exp(-w * s));
-            double r1 = -w * (z - Math.sqrt(z * z - 1)), r2 = -w * (z + Math.sqrt(z * z - 1));
-            double c2 = r1 / (r2 - r1), c1 = -1 - c2; // x(0)=0, x'(0)=0
-            return (float) (1 + c1 * Math.exp(r1 * s) + c2 * Math.exp(r2 * s));
-        };
+        double s = t * durationMs / 1000.0;
+        if (z < 1) {
+            double wd = w * Math.sqrt(1 - z * z);
+            return 1 - Math.exp(-z * w * s) * (Math.cos(wd * s) + z * w / wd * Math.sin(wd * s));
+        }
+        if (z == 1) return 1 - (1 + w * s) * Math.exp(-w * s);
+        double r1 = -w * (z - Math.sqrt(z * z - 1)), r2 = -w * (z + Math.sqrt(z * z - 1));
+        double c2 = r1 / (r2 - r1), c1 = -1 - c2; // x(0)=0, x'(0)=0
+        return 1 + c1 * Math.exp(r1 * s) + c2 * Math.exp(r2 * s);
     }
 }
