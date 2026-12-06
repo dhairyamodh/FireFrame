@@ -49,7 +49,7 @@ final class Tv {
         Drawable banner = banner(s.pm, p);
         if (banner != null && banner.getIntrinsicWidth() > 0 && banner.getIntrinsicHeight() > 0) {
             c.drawColor(0xFF1C1C1E);
-            drawCover(c, banner, w, h);
+            drawBanner(c, banner, w, h);
         } else {
             Bitmap icon = iconBitmap(s.pm, p, 192);
             field(c, w, h, icon == null ? 0xFF3A3A3C : tone(icon));
@@ -107,6 +107,30 @@ final class Tv {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // A TV banner is 16:9 and the card 5:3: covering the card cut ~3% off each side, and logos that reach the
+    // banner's edges (Spotify's) lost their ends. So the whole banner is fitted, and the thin bands left above and
+    // below are filled by stretching its own edge rows, which on a banner's plain or graded background can't be seen.
+    static void drawBanner(Canvas c, Drawable d, int w, int h) {
+        int iw = d.getIntrinsicWidth(), ih = d.getIntrinsicHeight();
+        float k = Math.min((float) w / iw, (float) h / ih);
+        int dw = Math.max(1, Math.round(iw * k)), dh = Math.max(1, Math.round(ih * k));
+        if (dw >= w - 1 && dh >= h - 1) { // same shape: nothing to fill
+            drawCover(c, d, w, h);
+            return;
+        }
+        Bitmap fit = Bitmap.createBitmap(dw, dh, Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, dw, dh);
+        d.draw(new Canvas(fit));
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+        BitmapShader sh = new BitmapShader(fit, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        Matrix m = new Matrix();
+        m.setTranslate((w - dw) / 2f, (h - dh) / 2f);
+        sh.setLocalMatrix(m);
+        p.setShader(sh);
+        c.drawRect(0, 0, w, h, p);
+        fit.recycle();
     }
 
     // Scales d to cover w x h, keeping its proportions, centred.

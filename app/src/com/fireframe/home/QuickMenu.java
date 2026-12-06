@@ -148,7 +148,7 @@ final class QuickMenu {
         grid.setLayerType(View.LAYER_TYPE_HARDWARE, null); // one texture, scaled: smooth on a Fire TV Stick
         ccGrid.animate().scaleX(1).scaleY(1).setDuration(Motion.CC_OPEN_MS).setInterpolator(Motion.CC_OPEN)
                 .withEndAction(() -> grid.setLayerType(View.LAYER_TYPE_NONE, null)).start();
-        ccGrid.animate().alpha(1).setDuration(130).start();
+        ccGrid.animate().alpha(1).setDuration(100).start();
     }
 
     // A tab switch: the new tiles slide 29 px in from the side of the tab that was chosen.
