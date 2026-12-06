@@ -236,6 +236,7 @@ public class HomeScreen extends FrameLayout {
         netText = new TextView(ctx);
         style(netText, 24, medium);
         netText.setAlpha(0.75f);
+        netText.setSingleLine(true); // cut, never wrapped, while the capsule opens around it
         LinearLayout.LayoutParams ntp = new LinearLayout.LayoutParams(-2, -2);
         ntp.leftMargin = px(10);
         netBadge.addView(netText, ntp);
@@ -418,8 +419,57 @@ public class HomeScreen extends FrameLayout {
         if (netBadge == null) return;
         netShown = st;
         String label = Net.label(st);
-        netBadge.setVisibility(label == null ? View.GONE : View.VISIBLE);
         if (label != null) netText.setText(L.t(label));
+        animateNet(label != null);
+    }
+
+    android.animation.ValueAnimator netAnim;
+
+    // The capsule widens to make room (or closes up) with the sign fading in (or out) as it goes, the way
+    // tvOS 26's capsule grows when something joins it. Off screen it just switches.
+    void animateNet(final boolean show) {
+        if (netAnim != null) netAnim.cancel();
+        if (!show && netBadge.getVisibility() != View.VISIBLE) return; // already gone
+        final LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) netBadge.getLayoutParams();
+        final int gap = px(20);
+        if (!isShown()) {
+            lp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
+            lp.rightMargin = gap;
+            netBadge.setAlpha(1f);
+            netBadge.setVisibility(show ? View.VISIBLE : View.GONE);
+            netBadge.setLayoutParams(lp);
+            return;
+        }
+        netBadge.measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        final int full = netBadge.getMeasuredWidth();
+        final float from = netBadge.getVisibility() == View.VISIBLE
+                ? (lp.width >= 0 && full > 0 ? lp.width / (float) full : 1f) : 0f;
+        final float to = show ? 1f : 0f;
+        netBadge.setVisibility(View.VISIBLE);
+        netAnim = android.animation.ValueAnimator.ofFloat(from, to);
+        netAnim.setDuration(show ? 450 : 320);
+        netAnim.setInterpolator(show ? Motion.OPEN : Motion.DECEL);
+        netAnim.addUpdateListener(a -> {
+            float f = (float) a.getAnimatedValue();
+            lp.width = Math.round(full * f);
+            lp.rightMargin = Math.round(gap * f);
+            // the words come in over the second half of the opening, and leave in the first half of the closing
+            netBadge.setAlpha(Math.max(0f, Math.min(1f, show ? (f - 0.35f) / 0.65f : f / 0.6f)));
+            netBadge.setLayoutParams(lp);
+        });
+        netAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            boolean cancelled;
+            @Override public void onAnimationCancel(android.animation.Animator a) { cancelled = true; }
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                if (cancelled) return;
+                lp.width = LinearLayout.LayoutParams.WRAP_CONTENT;
+                lp.rightMargin = gap;
+                netBadge.setAlpha(1f);
+                netBadge.setVisibility(show ? View.VISIBLE : View.GONE);
+                netBadge.setLayoutParams(lp);
+            }
+        });
+        netAnim.start();
     }
 
     // Control Center takes over the capsule: its glass fades and its contents give way to Control Center's row.
