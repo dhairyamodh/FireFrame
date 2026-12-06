@@ -1712,8 +1712,11 @@ public class HomeScreen extends FrameLayout {
             settled.add(layer);
             refreshCover();
             prev.getChildAt(0).setVisibility(View.INVISIBLE); // the new page's frost is the same: draw only one
-            slideContent(prev, 0, -px(75), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> prev.setVisibility(View.INVISIBLE));
-            slideContent(layer, px(126), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
+            // A large picture on both pages stays put; one that only one page has (the wallpaper picker has none)
+            // leaves or arrives with the rest of its page instead of popping.
+            final boolean share = still(layer) != null && still(prev) != null;
+            slideContent(prev, 0, -px(75), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> prev.setVisibility(View.INVISIBLE), share);
+            slideContent(layer, px(126), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null, share);
             // Both pages carry the same large picture in the same place: draw it (and its shadow) once.
             if (still(layer) != null && still(prev) != null) still(prev).setVisibility(View.INVISIBLE);
             // The rows move inside one texture each; a focus animation inside them would redraw that texture
@@ -1786,14 +1789,14 @@ public class HomeScreen extends FrameLayout {
 
     // Moves a page's content (every child but its background, child 0) from one place and opacity to another.
     void slideContent(ViewGroup page, float fromX, float toX, float fromA, float toA, int ms,
-                      android.animation.TimeInterpolator curve, final Runnable end) {
+                      android.animation.TimeInterpolator curve, final Runnable end, final boolean keepStill) {
         // end runs once, after the last child that moves (or at once when nothing moves)
         View lastMoving = null;
-        for (int i = 1; i < page.getChildCount(); i++) if (!"still".equals(page.getChildAt(i).getTag())) lastMoving = page.getChildAt(i);
+        for (int i = 1; i < page.getChildCount(); i++) if (!keepStill || !"still".equals(page.getChildAt(i).getTag())) lastMoving = page.getChildAt(i);
         for (int i = 1; i < page.getChildCount(); i++) {
             final View c = page.getChildAt(i);
             c.animate().cancel();
-            if ("still".equals(c.getTag())) { // shared by both pages: it doesn't move
+            if (keepStill && "still".equals(c.getTag())) { // shared by both pages: it doesn't move
                 c.setTranslationX(0);
                 c.setAlpha(1f);
                 continue;
@@ -1862,14 +1865,15 @@ public class HomeScreen extends FrameLayout {
                 if (still(layer) != null) still(layer).setVisibility(View.INVISIBLE); // one picture, as on the way in
             }
         }
-        if (pop && !animate) slideContent(under, 0, 0, 1f, 1f, 0, ease, null);
+        if (pop && !animate) slideContent(under, 0, 0, 1f, 1f, 0, ease, null, true);
         if (animate && pop) {
             // Back: the mirror of the push. This page's content leaves to the right, the one under it returns
             // from the left; the background stays.
             Sounds.back(ctx);
             layer.animate().cancel();
-            slideContent(layer, 0, px(82), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> root.removeView(layer));
-            slideContent(under, -px(97), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null);
+            final boolean share = still(layer) != null && still(under) != null;
+            slideContent(layer, 0, px(82), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> root.removeView(layer), share);
+            slideContent(under, -px(97), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null, share);
         } else if (animate) {
             Sounds.back(ctx);
             layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
