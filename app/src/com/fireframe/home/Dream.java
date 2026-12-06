@@ -26,7 +26,7 @@ import java.util.List;
 
 // The screensaver, in the spirit of tvOS 26: one of the wallpapers drifts slowly (a gentle zoom and pan), and a
 // large clock of frosted glass floats over it, the picture showing softly through its digits. Every 40 s the next
-// picture fades in. Any key ends it. Made here, not Apple's: our own pictures and a free rounded font (Nunito).
+// picture fades in. Any key ends it. Made here, not Apple's: our own pictures and a free rounded font (Quicksand, OFL).
 public class Dream extends DreamService {
     @Override
     public void onAttachedToWindow() {
@@ -73,13 +73,13 @@ public class Dream extends DreamService {
             Collections.shuffle(keys);
             Typeface face;
             try {
-                face = new Typeface.Builder(c.getAssets(), "fonts/Nunito.ttf").setFontVariationSettings("'wght' 600").build();
+                face = new Typeface.Builder(c.getAssets(), "fonts/Quicksand.ttf").setFontVariationSettings("'wght' 700").build();
             } catch (Exception e) {
                 face = Typeface.create("sans-serif-medium", Typeface.NORMAL);
             }
             text.setTypeface(face);
             text.setTextAlign(Paint.Align.LEFT);
-            tint.setColor(0x8CF4F8FF); // a cool white: the glass catches the light
+            tint.setColor(0xB8F2F6FF); // a cool white, mostly opaque: bright glass, the picture only softly through it
             rim.setStyle(Paint.Style.STROKE);
             rim.setColor(0x59FFFFFF);
         }
@@ -178,6 +178,7 @@ public class Dream extends DreamService {
                 text.setTextSize(size);
                 digits.reset();
                 text.getTextPath(time, 0, time.length(), 0, 0, digits);
+                digits.op(digits, Path.Op.UNION); // a variable font's glyphs overlap themselves: one outline, or the rim shows the seams
                 digits.computeBounds(bounds, true);
                 digits.offset((w - bounds.width()) / 2f - bounds.left, h * 0.55f - bounds.centerY());
                 rim.setStrokeWidth(Math.max(1.5f, h / 720f));
