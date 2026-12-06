@@ -88,6 +88,7 @@ final class SettingsPages {
         new Setting("bg_source", "Wallpaper source", "all", new String[] {"all", "builtin", "photos", "wiki", "nasa"},
                 new String[] {"All", "Built-in", "My photos", "Wikimedia daily", "NASA daily"}),
         new Setting("slide", "Slideshow", "0", SLIDE_VALUES, new String[] {"Off", "1 min", "5 min", "15 min", "1 hour"}),
+        new Setting("saver_preview", "Preview screensaver", "", null, null), // not a value: OK shows it
     };
     static final Setting[] NIGHT_SETTINGS = {
         new Setting("night", "Night mode", "off", new String[] {"off", "manual", "schedule"}, new String[] {"Off", "Manual", "Schedule"}),
@@ -317,7 +318,7 @@ final class SettingsPages {
             int n = s.hiddenMap().size();
             return n == 0 ? "›" : String.valueOf(n);
         }
-        if ("welcome_open".equals(st.key) || "wall_pick".equals(st.key)) return "›";
+        if ("welcome_open".equals(st.key) || "wall_pick".equals(st.key) || "saver_preview".equals(st.key)) return "›";
         if ("update_now".equals(st.key)) return checkStatus != null ? checkStatus : currentVersion();
         if ("update_install".equals(st.key)) return installStatus != null ? installStatus : Updater.available(s.ctx);
         if (st.values == null) {
@@ -446,6 +447,8 @@ final class SettingsPages {
                     s.openHidden(v);
                 } else if ("wall_pick".equals(st.key)) {
                     s.picker.open(v);
+                } else if ("saver_preview".equals(st.key)) {
+                    s.ctx.startActivity(new android.content.Intent(s.ctx, DreamPreview.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
                 } else if ("welcome_open".equals(st.key)) {
                     s.welcome.start();
                 } else if ("update_now".equals(st.key)) {

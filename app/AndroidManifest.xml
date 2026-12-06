@@ -72,6 +72,11 @@
         </service>
         <!-- HomeService's job on Fire OS 6, which doesn't start accessibility services. -->
         <service android:name=".HomeWatcher" android:exported="false" />
+        <activity android:name=".DreamPreview"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:excludeFromRecents="true"
+            android:screenOrientation="landscape" />
         <service android:name=".Dream"
             android:exported="true"
             android:label="FireFrame"
