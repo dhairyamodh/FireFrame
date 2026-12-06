@@ -1,0 +1,191 @@
+package com.fireframe.home;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.service.dreams.DreamService;
+import android.text.format.DateFormat;
+import android.view.View;
+
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Collections;
+import java.util.List;
+
+// The screensaver, in the spirit of tvOS 26: one of the wallpapers drifts slowly (a gentle zoom and pan), and a
+// large clock of frosted glass floats over it, the picture showing softly through its digits. Every 40 s the next
+// picture fades in. Any key ends it. Made here, not Apple's: our own pictures and a free rounded font (Nunito).
+public class Dream extends DreamService {
+    @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        setInteractive(false); // a key press wakes the TV up
+        setFullscreen(true);
+        setScreenBright(true);
+        setContentView(new Saver(this));
+    }
+
+    static final class Saver extends View {
+        static final long SHOW_MS = 40000, FADE_MS = 2500;
+        final Handler main = new Handler(Looper.getMainLooper());
+        final List<String> keys = new ArrayList<>();
+        final Paint photo = new Paint(Paint.FILTER_BITMAP_FLAG);
+        final Paint glass = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        final Paint tint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Matrix m = new Matrix(), bm = new Matrix();
+        final Path digits = new Path();
+        final RectF bounds = new RectF();
+        Slide cur, prev;
+        int next;
+        String shown = "";
+        boolean running;
+
+        static final class Slide {
+            Bitmap pic, blur;
+            BitmapShader shader;
+            long start;
+            int dir; // which way it drifts
+        }
+
+        Saver(Context c) {
+            super(c);
+            for (String[] w : Wallpapers.WALLPAPERS) keys.add(w[0]);
+            Collections.shuffle(keys);
+            Typeface face;
+            try {
+                face = new Typeface.Builder(c.getAssets(), "fonts/Nunito.ttf").setFontVariationSettings("'wght' 600").build();
+            } catch (Exception e) {
+                face = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+            }
+            text.setTypeface(face);
+            text.setTextAlign(Paint.Align.LEFT);
+            tint.setColor(0x8CF4F8FF); // a cool white: the glass catches the light
+            rim.setStyle(Paint.Style.STROKE);
+            rim.setColor(0x59FFFFFF);
+        }
+
+        @Override
+        protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            running = true;
+            advance();
+            postInvalidateOnAnimation();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            running = false;
+            main.removeCallbacksAndMessages(null);
+            super.onDetachedFromWindow();
+        }
+
+        // The next picture is decoded off the main thread; it starts fading in once it's ready.
+        void advance() {
+            if (!running || keys.isEmpty()) return;
+            final String key = keys.get(next++ % keys.size());
+            final Context c = getContext();
+            new Thread(() -> {
+                Slide s = new Slide();
+                try (InputStream in = c.getAssets().open("wallpapers/" + key + ".jpg")) {
+                    s.pic = BitmapFactory.decodeStream(in);
+                } catch (Exception | OutOfMemoryError e) {
+                    s.pic = null;
+                }
+                if (s.pic == null) { main.post(this::advance); return; }
+                s.blur = Wallpapers.blurred(s.pic, 160, 4, 3);
+                s.pic.prepareToDraw();
+                s.dir = next % 4;
+                main.post(() -> {
+                    if (!running) return;
+                    if (prev != null && prev != cur) recycle(prev);
+                    prev = cur;
+                    s.start = SystemClock.uptimeMillis();
+                    cur = s;
+                    main.postDelayed(this::advance, SHOW_MS);
+                    invalidate();
+                });
+            }, "saver").start();
+        }
+
+        static void recycle(Slide s) {
+            if (s.pic != null) s.pic.recycle();
+            if (s.blur != null) s.blur.recycle();
+        }
+
+        // A slow Ken Burns drift: 1.0 -> 1.08 over the picture's time, panning a little one way or another.
+        void place(Slide s, long now, Matrix out) {
+            float w = getWidth(), h = getHeight();
+            float t = Math.min(1f, (now - s.start) / (float) (SHOW_MS + FADE_MS));
+            float base = Math.max(w / s.pic.getWidth(), h / s.pic.getHeight());
+            float k = base * (1f + 0.08f * t);
+            float sw = s.pic.getWidth() * k, sh = s.pic.getHeight() * k;
+            float px = (s.dir & 1) == 0 ? t : 1 - t, py = (s.dir & 2) == 0 ? t : 1 - t;
+            out.setScale(k, k);
+            out.postTranslate(-(sw - w) * px, -(sh - h) * (0.3f + 0.4f * py));
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            long now = SystemClock.uptimeMillis();
+            c.drawColor(0xFF000000);
+            if (cur == null) { if (running) postInvalidateOnAnimation(); return; }
+            float fade = Math.min(1f, (now - cur.start) / (float) FADE_MS);
+            if (prev != null && fade < 1f) drawSlide(c, prev, now, 1f);
+            drawSlide(c, cur, now, fade);
+            if (fade >= 1f && prev != null) { recycle(prev); prev = null; }
+            drawClock(c, now, fade);
+            if (running) postInvalidateOnAnimation();
+        }
+
+        void drawSlide(Canvas c, Slide s, long now, float alpha) {
+            place(s, now, m);
+            photo.setAlpha(Math.round(255 * alpha));
+            c.drawBitmap(s.pic, m, photo);
+        }
+
+        // The clock: each digit is a piece of frosted glass. Inside it the blurred picture (exactly under it, so it
+        // drifts with the photo), washed with a cool white, and a thin bright rim.
+        void drawClock(Canvas c, long now, float fade) {
+            Calendar cal = Calendar.getInstance();
+            boolean h24 = DateFormat.is24HourFormat(getContext());
+            int hr = cal.get(h24 ? Calendar.HOUR_OF_DAY : Calendar.HOUR);
+            if (!h24 && hr == 0) hr = 12;
+            String time = hr + ":" + String.format(java.util.Locale.US, "%02d", cal.get(Calendar.MINUTE));
+            float w = getWidth(), h = getHeight();
+            float size = h * 0.42f;
+            if (!time.equals(shown) || text.getTextSize() != size) {
+                shown = time;
+                text.setTextSize(size);
+                digits.reset();
+                text.getTextPath(time, 0, time.length(), 0, 0, digits);
+                digits.computeBounds(bounds, true);
+                digits.offset((w - bounds.width()) / 2f - bounds.left, h * 0.55f - bounds.centerY());
+                rim.setStrokeWidth(Math.max(1.5f, h / 720f));
+            }
+            Slide s = cur;
+            // the blur is a small picture: scale it up onto exactly the place the photo is drawn
+            place(s, now, bm);
+            bm.preScale(s.pic.getWidth() / (float) s.blur.getWidth(), s.pic.getHeight() / (float) s.blur.getHeight());
+            if (s.shader == null) s.shader = new BitmapShader(s.blur, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            s.shader.setLocalMatrix(bm);
+            glass.setShader(s.shader);
+            c.drawPath(digits, glass);
+            c.drawPath(digits, tint);
+            c.drawPath(digits, rim);
+        }
+    }
+}
