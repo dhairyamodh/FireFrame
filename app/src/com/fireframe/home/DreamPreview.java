@@ -15,6 +15,12 @@ public class DreamPreview extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        HomeService.hideOverlay(); // the home screen's overlay sits above every app: step aside
+    }
+
+    @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (e.getAction() == KeyEvent.ACTION_UP) finish();
         return true;

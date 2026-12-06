@@ -37,6 +37,12 @@ public class Dream extends DreamService {
         setContentView(new Saver(this));
     }
 
+    @Override
+    public void onDreamingStarted() {
+        super.onDreamingStarted();
+        HomeService.hideOverlay(); // the overlay is above the screensaver's window: out of the way while it shows
+    }
+
     static final class Saver extends View {
         static final long SHOW_MS = 40000, FADE_MS = 2500;
         final Handler main = new Handler(Looper.getMainLooper());
