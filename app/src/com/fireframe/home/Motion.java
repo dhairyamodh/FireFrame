@@ -30,6 +30,9 @@ final class Motion {
     static final Interpolator DECEL = new PathInterpolator(0.35f, 0.2f, 0.3f, 1f);
     // Settings: a new page slides in from the right, the old one slides left and fades.
     static final int PUSH_IN_MS = 450, PUSH_OUT_MS = 135, ROW_UNFOCUS_MS = 80;
+    // Back: the page that leaves fades a little slower than on the way in. At 135 ms a full page of pictures (the
+    // wallpaper picker) seemed to vanish rather than fade.
+    static final int POP_OUT_MS = 240;
     static final Interpolator PUSH = spring(210, 1.15f, PUSH_IN_MS);
 
     // A damped spring from 0 to 1 (mass 1), sampled over durationMs. A spring cut off at durationMs hasn't quite arrived (PUSH stood at 96.6%): the last frame then jumped the

@@ -1875,7 +1875,7 @@ public class HomeScreen extends FrameLayout {
             Sounds.back(ctx);
             layer.animate().cancel();
             final boolean share = still(layer) != null && still(under) != null;
-            slideContent(layer, 0, px(82), 1f, 0f, Motion.PUSH_OUT_MS, ease, () -> root.removeView(layer), share);
+            slideContent(layer, 0, px(82), 1f, 0f, Motion.POP_OUT_MS, ease, () -> root.removeView(layer), share);
             slideContent(under, -px(97), 0, 0.35f, 1f, Motion.PUSH_IN_MS, Motion.PUSH, null, share);
         } else if (animate && still) {
             // Control Center folds back into the capsule; the capsule's own time and picture show again only on
